@@ -323,3 +323,64 @@ func TestPreConsumeMultiplierRejectsInvalidRuntimeAndOverflow(t *testing.T) {
 		assert.Nil(t, info.Billing)
 	}
 }
+
+func TestUpdateOptionInviteRechargeRebateRatioValidationAndPersistence(t *testing.T) {
+	previousConfig := config.GlobalConfig.ExportAllConfigs()
+	previousCompliance := *operation_setting.GetPaymentSetting()
+	previousRatio := operation_setting.GetQuotaSetting().InviteRechargeRebateRatio
+	t.Cleanup(func() {
+		require.NoError(t, config.GlobalConfig.LoadFromDB(previousConfig))
+		*operation_setting.GetPaymentSetting() = previousCompliance
+		operation_setting.GetQuotaSetting().InviteRechargeRebateRatio = previousRatio
+	})
+
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, db.AutoMigrate(&model.Option{}))
+
+			payment := operation_setting.GetPaymentSetting()
+			payment.ComplianceConfirmed = false
+			payment.ComplianceTermsVersion = ""
+			put := func(value any) struct{ Success bool } {
+				t.Helper()
+				var response struct{ Success bool }
+				modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{
+					Key:   "quota_setting.invite_recharge_rebate_ratio",
+					Value: value,
+				}, &response)
+				return response
+			}
+
+			// A positive ratio needs the payment compliance declaration, same as QuotaForInviter.
+			assert.False(t, put(10).Success)
+			var saved model.Option
+			assert.Error(t, db.Where(&model.Option{Key: "quota_setting.invite_recharge_rebate_ratio"}).First(&saved).Error)
+
+			payment.ComplianceConfirmed = true
+			payment.ComplianceTermsVersion = operation_setting.CurrentComplianceTermsVersion
+
+			response := put(12.5)
+			require.True(t, response.Success)
+			require.NoError(t, db.Where(&model.Option{Key: "quota_setting.invite_recharge_rebate_ratio"}).First(&saved).Error)
+			assert.Equal(t, "12.5", saved.Value)
+			assert.Equal(t, 12.5, operation_setting.GetQuotaSetting().InviteRechargeRebateRatio)
+
+			for _, invalid := range []any{150, -1, "NaN"} {
+				assert.False(t, put(invalid).Success, "value %v", invalid)
+				var unchanged model.Option
+				require.NoError(t, db.Where(&model.Option{Key: "quota_setting.invite_recharge_rebate_ratio"}).First(&unchanged).Error)
+				assert.Equal(t, "12.5", unchanged.Value, "invalid saves must preserve the previous value")
+			}
+
+			// Reloading persisted options restores the ratio (startup / restart path).
+			stored := map[string]string{"quota_setting.invite_recharge_rebate_ratio": "7"}
+			operation_setting.GetQuotaSetting().InviteRechargeRebateRatio = 0
+			require.NoError(t, config.GlobalConfig.LoadFromDB(stored))
+			assert.Equal(t, 7.0, operation_setting.GetInviteRechargeRebateRatio())
+		})
+	}
+}

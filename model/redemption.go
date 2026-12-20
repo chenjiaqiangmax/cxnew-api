@@ -141,6 +141,7 @@ func Redeem(key string, userId int) (quota int, err error) {
 		return 0, errors.New("invalid user id")
 	}
 	redemption := &Redemption{}
+	var rebateInfo inviterRebate
 
 	keyCol := "`key`"
 	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
@@ -174,7 +175,12 @@ func Redeem(key string, userId int) (quota int, err error) {
 		if result.RowsAffected == 0 {
 			return errors.New("redemption code already used")
 		}
-		return creditTopUpQuota(tx, userId, redemption.Quota, nil)
+		rebate, creditErr := creditTopUpQuota(tx, userId, redemption.Quota, nil)
+		if creditErr != nil {
+			return creditErr
+		}
+		rebateInfo = rebate
+		return nil
 	})
 	if err != nil {
 		common.SysError(common.LogText("redemption failed: %s", err.Error()))
@@ -182,6 +188,7 @@ func Redeem(key string, userId int) (quota int, err error) {
 	}
 	syncCreditUserQuotaCache(userId, redemption.Quota, common.LogText("redemption"))
 	RecordLog(userId, LogTypeTopup, common.NewMessage("Topped up {{quota}} with a redemption code, code ID {{id}}", map[string]any{"quota": logger.FormatQuota(redemption.Quota), "id": redemption.Id}))
+	recordInviterRebateLog(rebateInfo)
 	return redemption.Quota, nil
 }
 

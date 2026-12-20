@@ -132,6 +132,8 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/waffo-pancake/amount", controller.RequestWaffoPancakeAmount)
 				selfRoute.POST("/waffo-pancake/pay", middleware.CriticalRateLimit(), controller.RequestWaffoPancakePay)
 				selfRoute.POST("/aff_transfer", middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAffQuota)
+				selfRoute.POST("/aff_transfer_all", middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAllAffQuota)
+				selfRoute.GET("/aff_transfers", controller.GetUserAffTransfers)
 				selfRoute.PUT("/setting", controller.UpdateUserSetting)
 
 				// 2FA routes
