@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 把上游 new-api 新版本合并进来后，验证二开功能仍然完整。
-# 用法：bash scripts/ci/verify-affiliate-change.sh [目标分支或标签，默认 HEAD]
+# 用法：bash scripts/verify-affiliate-change.sh
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 echo "== 冲突标记检查"
@@ -25,6 +25,11 @@ grep -q "aff_transfers" router/api-router.go || { echo "router/api-router.go 缺
 grep -q "InviteRechargeRebateRatio" setting/operation_setting/quota_setting.go || { echo "quota_setting.go 缺少返利比例字段" >&2; exit 1; }
 grep -q "quota_setting.invite_recharge_rebate_ratio" controller/option.go || { echo "controller/option.go 缺少合规判断分支" >&2; exit 1; }
 echo "ok"
+
+echo "== 前端构建（产物会被内嵌进 Go 二进制）"
+if [ ! -d web/dist ]; then
+  (cd web && bun run build)
+fi
 
 echo "== 后端构建与测试"
 go build -o /tmp/cxnewapi-verify-bin .
