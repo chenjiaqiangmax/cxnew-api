@@ -69,6 +69,10 @@ const quotaSchema = z.object({
     pre_consume_multiplier: z.coerce
       .number({ error: () => i18next.t('Please enter a valid number') })
       .positive({ error: () => i18next.t('Must be greater than 0') }),
+    invite_recharge_rebate_ratio: z.coerce
+      .number({ error: () => i18next.t('Please enter a valid number') })
+      .min(0, { error: () => i18next.t('Must be between 0 and 100') })
+      .max(100, { error: () => i18next.t('Must be between 0 and 100') }),
   }),
 })
 
@@ -273,6 +277,35 @@ export function QuotaSettingsSection({
                     {t('Quota given to invited users ({{formattedQuota}})', {
                       formattedQuota: formatQuotaInputValue(field.value),
                     })}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='quota_setting.invite_recharge_rebate_ratio'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Recharge Rebate Ratio (%)')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='number'
+                      min={0}
+                      max={100}
+                      step='any'
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates."
+                    )}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

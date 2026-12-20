@@ -70,6 +70,8 @@ const BILLING_SECTIONS = [
               settings['quota_setting.pre_consume_multiplier'],
             enable_free_model_pre_consume:
               settings['quota_setting.enable_free_model_pre_consume'],
+            invite_recharge_rebate_ratio:
+              settings['quota_setting.invite_recharge_rebate_ratio'] ?? 0,
           },
         }}
         complianceConfirmed={

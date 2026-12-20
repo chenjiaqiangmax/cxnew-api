@@ -49,6 +49,7 @@ function Fixture() {
               enable_free_model_pre_consume: true,
               trust_quota_usd: 10,
               pre_consume_multiplier: 1,
+              invite_recharge_rebate_ratio: 0,
             },
           }}
         />
@@ -142,6 +143,37 @@ test.each(['', '-1'])(
     fireEvent.change(input, { target: { value } })
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
+    expect(api.put).not.toHaveBeenCalled()
+  }
+)
+
+test('recharge rebate ratio defaults to 0 and saves a valid percentage', async () => {
+  await renderSettings()
+  const input = screen.getByRole('spinbutton', {
+    name: 'Recharge Rebate Ratio (%)',
+  })
+  expect(input).toHaveValue(0)
+  fireEvent.change(input, { target: { value: '12.5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith('/api/option/', {
+      key: 'quota_setting.invite_recharge_rebate_ratio',
+      value: 12.5,
+    })
+  )
+})
+
+test.each(['150', '-1'])(
+  'invalid recharge rebate ratio "%s" shows an error and prevents saving',
+  async (value) => {
+    await renderSettings()
+    const input = screen.getByRole('spinbutton', {
+      name: 'Recharge Rebate Ratio (%)',
+    })
+    fireEvent.change(input, { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
+    expect(screen.getByText('Must be between 0 and 100')).toBeInTheDocument()
     expect(api.put).not.toHaveBeenCalled()
   }
 )
