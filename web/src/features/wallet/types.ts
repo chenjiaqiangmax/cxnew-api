@@ -41,6 +41,43 @@ export type PaymentResponse = ApiResponse<Record<string, unknown>> & {
 export type StripePaymentResponse = ApiResponse<{ pay_link: string }>
 export type AffiliateCodeResponse = ApiResponse<string>
 export type AffiliateTransferResponse = ApiResponse
+
+/**
+ * Response payload of the one-click full affiliate quota transfer
+ */
+export interface AffiliateTransferResult {
+  /** Quota amount transferred into the wallet */
+  quota: number
+  /** Remaining available affiliate quota after the transfer */
+  aff_quota_after: number
+  /** Wallet balance after the transfer */
+  balance_after: number
+}
+
+export type AffiliateTransferAllResponse = ApiResponse<AffiliateTransferResult>
+
+/**
+ * One row of the affiliate quota transfer ledger
+ */
+export interface AffiliateTransferRecord {
+  id: number
+  user_id: number
+  quota: number
+  aff_quota_after: number
+  balance_after: number
+  created_at: number
+}
+
+/**
+ * Paged affiliate transfer ledger response
+ */
+export interface AffiliateTransferHistoryResponse {
+  items: AffiliateTransferRecord[]
+  total: number
+}
+
+export type AffiliateTransferHistoryApiResponse =
+  ApiResponse<AffiliateTransferHistoryResponse>
 export type CreemPaymentResponse = ApiResponse<{ checkout_url: string }>
 export type WaffoPaymentResponse = ApiResponse<
   { payment_url?: string } | string

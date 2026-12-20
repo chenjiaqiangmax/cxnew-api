@@ -31,6 +31,8 @@ import type {
   StripePaymentResponse,
   AffiliateCodeResponse,
   AffiliateTransferResponse,
+  AffiliateTransferAllResponse,
+  AffiliateTransferHistoryApiResponse,
   BillingHistoryResponse,
   CompleteOrderRequest,
   CreemPaymentRequest,
@@ -196,6 +198,29 @@ export async function transferAffiliateQuota(
   request: AffiliateTransferRequest
 ): Promise<AffiliateTransferResponse> {
   const res = await api.post('/api/user/aff_transfer', request)
+  return res.data
+}
+
+/**
+ * Transfer all available affiliate quota to balance in one click
+ */
+export async function transferAllAffiliateQuota(): Promise<AffiliateTransferAllResponse> {
+  const res = await api.post('/api/user/aff_transfer_all')
+  return res.data
+}
+
+/**
+ * Get paginated affiliate quota transfer records
+ */
+export async function getAffiliateTransfers(
+  page: number,
+  pageSize: number
+): Promise<AffiliateTransferHistoryApiResponse> {
+  const params = new URLSearchParams({
+    p: page.toString(),
+    page_size: pageSize.toString(),
+  })
+  const res = await api.get(`/api/user/aff_transfers?${params.toString()}`)
   return res.data
 }
 

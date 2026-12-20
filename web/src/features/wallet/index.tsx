@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -25,10 +26,10 @@ import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
 
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
+import { AffiliateTransfersDialog } from './components/dialogs/affiliate-transfers-dialog'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
 import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialog'
-import { TransferDialog } from './components/dialogs/transfer-dialog'
 import { RechargeFormCard } from './components/recharge-form-card'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
 import { WalletStatsCard } from './components/wallet-stats-card'
@@ -41,6 +42,7 @@ import {
   useCreemPayment,
   useWaffoPayment,
   useWaffoPancakePayment,
+  AFFILIATE_TRANSFERS_QUERY_KEY,
 } from './hooks'
 import {
   getDefaultPaymentType,
@@ -63,6 +65,7 @@ export function Wallet(props: WalletProps) {
   const { t } = useTranslation()
   const [user, setUser] = useState<UserWalletData | null>(null)
   const [userLoading, setUserLoading] = useState(true)
+  const [userError, setUserError] = useState<string | null>(null)
   const [topupAmount, setTopupAmount] = useState(0)
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
   const [selectedPaymentMethod, setSelectedPaymentMethod] =
@@ -72,7 +75,7 @@ export function Wallet(props: WalletProps) {
   >(null)
   const [paymentLoading, setPaymentLoading] = useState<string | null>(null)
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
-  const [transferDialogOpen, setTransferDialogOpen] = useState(false)
+  const [transfersDialogOpen, setTransfersDialogOpen] = useState(false)
   const [billingDialogOpen, setBillingDialogOpen] = useState(false)
   const [redemptionCode, setRedemptionCode] = useState('')
   const [creemDialogOpen, setCreemDialogOpen] = useState(false)
@@ -81,6 +84,7 @@ export function Wallet(props: WalletProps) {
   const [showSubscriptionPanel, setShowSubscriptionPanel] = useState(true)
 
   const { status } = useStatus()
+  const queryClient = useQueryClient()
   const { currency } = useSystemConfig()
   const { topupInfo, presetAmounts, loading: topupLoading } = useTopupInfo()
 
@@ -100,8 +104,10 @@ export function Wallet(props: WalletProps) {
   const {
     affiliateLink,
     loading: affiliateLoading,
-    transferQuota,
+    error: affiliateError,
+    transferAll,
     transferring,
+    refetch: refetchAffiliate,
   } = useAffiliate()
   const { redeeming, redeemCode } = useRedemption()
   const { processing: creemProcessing, processCreemPayment } = useCreemPayment()
@@ -113,11 +119,15 @@ export function Wallet(props: WalletProps) {
   const fetchUser = useCallback(async () => {
     try {
       setUserLoading(true)
+      setUserError(null)
       const response = await getSelf()
       if (response.success && response.data) {
         setUser(response.data as UserWalletData)
+      } else if (response.success === false) {
+        setUserError(response.message || 'Failed to load')
       }
     } catch (error) {
+      setUserError('Failed to load')
       // eslint-disable-next-line no-console
       console.error('Failed to fetch user data:', error)
     } finally {
@@ -126,6 +136,7 @@ export function Wallet(props: WalletProps) {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchUser()
   }, [fetchUser])
 
@@ -222,13 +233,22 @@ export function Wallet(props: WalletProps) {
     }
   }
 
-  // Handle transfer
-  const handleTransfer = async (amount: number) => {
-    const success = await transferQuota(amount)
+  // Handle one-click transfer of all available referral rewards
+  const handleTransferAll = async () => {
+    const success = await transferAll()
     if (success) {
       await fetchUser()
+      refetchAffiliate()
+      await queryClient.invalidateQueries({
+        queryKey: AFFILIATE_TRANSFERS_QUERY_KEY,
+        refetchType: 'none',
+      })
     }
-    return success
+  }
+
+  const handleRetryAffiliate = () => {
+    fetchUser()
+    refetchAffiliate()
   }
 
   // Handle Creem product selection
@@ -342,11 +362,15 @@ export function Wallet(props: WalletProps) {
             <AffiliateRewardsCard
               user={user}
               affiliateLink={affiliateLink}
-              onTransfer={() => setTransferDialogOpen(true)}
+              onTransferAll={handleTransferAll}
+              onViewTransfers={() => setTransfersDialogOpen(true)}
+              transferAlling={transferring}
               complianceConfirmed={
                 topupInfo?.payment_compliance_confirmed !== false
               }
-              loading={affiliateLoading}
+              loading={affiliateLoading || userLoading}
+              error={affiliateError || userError}
+              onRetry={handleRetryAffiliate}
             />
           </div>
         </SectionPageLayout.Content>
@@ -365,12 +389,9 @@ export function Wallet(props: WalletProps) {
         usdExchangeRate={effectiveUsdExchangeRate}
       />
 
-      <TransferDialog
-        open={transferDialogOpen}
-        onOpenChange={setTransferDialogOpen}
-        onConfirm={handleTransfer}
-        availableQuota={user?.aff_quota ?? 0}
-        transferring={transferring}
+      <AffiliateTransfersDialog
+        open={transfersDialogOpen}
+        onOpenChange={setTransfersDialogOpen}
       />
 
       <BillingHistoryDialog

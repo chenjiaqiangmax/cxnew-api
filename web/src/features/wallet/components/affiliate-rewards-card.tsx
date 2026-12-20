@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Share2 } from 'lucide-react'
+import { History, Loader2, Share2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { ErrorState } from '@/components/error-state'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -32,20 +33,21 @@ import type { UserWalletData } from '../types'
 interface AffiliateRewardsCardProps {
   user: UserWalletData | null
   affiliateLink: string
-  onTransfer: () => void
+  onTransferAll: () => void
+  onViewTransfers: () => void
+  transferAlling?: boolean
   complianceConfirmed?: boolean
   loading?: boolean
+  error?: string | null
+  onRetry?: () => void
 }
 
-export function AffiliateRewardsCard({
-  user,
-  affiliateLink,
-  onTransfer,
-  complianceConfirmed = true,
-  loading,
-}: AffiliateRewardsCardProps) {
+export function AffiliateRewardsCard(props: AffiliateRewardsCardProps) {
   const { t } = useTranslation()
-  if (loading) {
+  const complianceConfirmed = props.complianceConfirmed ?? true
+  const hasRewards = (props.user?.aff_quota ?? 0) > 0
+
+  if (props.loading) {
     return (
       <Card data-card-hover='false' className='bg-muted/20 py-0'>
         <CardContent className='grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(220px,1fr)_minmax(220px,0.72fr)_minmax(320px,1.15fr)] lg:items-center'>
@@ -60,7 +62,20 @@ export function AffiliateRewardsCard({
     )
   }
 
-  const hasRewards = (user?.aff_quota ?? 0) > 0
+  if (props.error) {
+    return (
+      <Card data-card-hover='false' className='bg-muted/20 py-0'>
+        <CardContent className='p-3 sm:p-4'>
+          <ErrorState
+            className='min-h-0 py-6'
+            title={t('Failed to load')}
+            description={props.error}
+            onRetry={props.onRetry}
+          />
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card data-card-hover='false' className='bg-muted/20 py-0'>
@@ -83,9 +98,9 @@ export function AffiliateRewardsCard({
 
         <div className='grid grid-cols-3 gap-1.5 text-center'>
           {[
-            [t('Pending'), formatQuota(user?.aff_quota ?? 0)],
-            [t('Total Earned'), formatQuota(user?.aff_history_quota ?? 0)],
-            [t('Invites'), String(user?.aff_count ?? 0)],
+            [t('Available Rewards'), formatQuota(props.user?.aff_quota ?? 0)],
+            [t('Total Earned'), formatQuota(props.user?.aff_history_quota ?? 0)],
+            [t('Invites'), String(props.user?.aff_count ?? 0)],
           ].map(([label, value]) => (
             <div key={label}>
               <div className='text-muted-foreground truncate text-[10px] font-medium tracking-wider uppercase'>
@@ -98,29 +113,50 @@ export function AffiliateRewardsCard({
           ))}
         </div>
 
-        <div className='flex items-center gap-2'>
-          <Input
-            value={affiliateLink}
-            readOnly
-            className='border-muted bg-background/70 h-9 min-w-0 flex-1 font-mono text-xs'
-          />
-          <CopyButton
-            value={affiliateLink}
-            variant='outline'
-            className='bg-background size-9 shrink-0'
-            iconClassName='size-4'
-            tooltip={t('Copy referral link')}
-            aria-label={t('Copy referral link')}
-          />
-          {hasRewards && (
+        <div className='flex flex-col gap-2'>
+          <div className='flex items-center gap-2'>
+            <Input
+              value={props.affiliateLink}
+              readOnly
+              className='border-muted bg-background/70 h-9 min-w-0 flex-1 font-mono text-xs'
+            />
+            <CopyButton
+              value={props.affiliateLink}
+              variant='outline'
+              className='bg-background size-9 shrink-0'
+              iconClassName='size-4'
+              tooltip={t('Copy referral link')}
+              aria-label={t('Copy referral link')}
+            />
+          </div>
+          <div className='flex items-center gap-2'>
             <Button
-              onClick={onTransfer}
-              disabled={!complianceConfirmed}
-              className='h-9 shrink-0 px-3'
+              onClick={props.onTransferAll}
+              disabled={
+                !hasRewards || props.transferAlling || !complianceConfirmed
+              }
+              className='h-9 min-w-0 flex-1 px-3'
               size='sm'
             >
-              {t('Transfer to Balance')}
+              {props.transferAlling && (
+                <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
+              )}
+              {t('Transfer all to balance')}
             </Button>
+            <Button
+              variant='outline'
+              onClick={props.onViewTransfers}
+              className='bg-background h-9 shrink-0 px-3'
+              size='sm'
+            >
+              <History className='mr-1.5 h-3.5 w-3.5' />
+              {t('Transfer records')}
+            </Button>
+          </div>
+          {!hasRewards && (
+            <p className='text-muted-foreground text-xs'>
+              {t('No referral rewards available to transfer')}
+            </p>
           )}
         </div>
         {!complianceConfirmed ? (
