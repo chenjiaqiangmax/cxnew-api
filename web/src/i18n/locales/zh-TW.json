@@ -7833,6 +7833,17 @@
     "Zhipu": "智譜",
     "Zhipu GLM": "智譜GLM",
     "Zhipu V4": "智譜 V4",
-    "Zoom": "縮放"
+    "Zoom": "縮放",
+    "No referral rewards available to transfer": "暫無可轉入的邀請返利",
+    "Transfer all to balance": "全部轉入餘額",
+    "Transferred {{quota}} to your balance": "已將 {{quota}} 轉入餘額",
+    "Transfer records": "轉入記錄",
+    "No transfer records yet": "暫無轉入記錄",
+    "Failed to load transfer records": "載入轉入記錄失敗",
+    "Referral rewards transferred from your available balance to your wallet.": "從可用邀請返利轉入錢包餘額的記錄。",
+    "Recharge Rebate Ratio (%)": "儲值返利比例（%）",
+    "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates.": "被邀請人儲值到帳後按此比例給邀請人記入邀請返利。僅對修改後的新儲值生效；填 0 表示關閉儲值返利。",
+    "Must be between 0 and 100": "必須在 0 到 100 之間",
+    "Recharge rebate from an invited user's top-up {{quota}}": "被邀請人儲值返利 {{quota}}"
   }
 }

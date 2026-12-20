@@ -7833,6 +7833,17 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V 4",
-    "Zoom": "ズーム"
+    "Zoom": "ズーム",
+    "No referral rewards available to transfer": "転送可能な紹介報酬がありません",
+    "Transfer all to balance": "すべて残高に転送",
+    "Transferred {{quota}} to your balance": "{{quota}} を残高に転送しました",
+    "Transfer records": "転送履歴",
+    "No transfer records yet": "転送履歴はまだありません",
+    "Failed to load transfer records": "転送履歴の読み込みに失敗しました",
+    "Referral rewards transferred from your available balance to your wallet.": "利用可能な紹介報酬からウォレット残高への転送記録です。",
+    "Recharge Rebate Ratio (%)": "チャージ還元率（%）",
+    "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates.": "招待されたユーザーのチャージ額のうち、招待者に紹介報酬として付与される割合です。変更後のチャージにのみ適用され、0 で無効になります。",
+    "Must be between 0 and 100": "0 から 100 の間で入力してください",
+    "Recharge rebate from an invited user's top-up {{quota}}": "招待されたユーザーのチャージ還元 {{quota}}"
   }
 }

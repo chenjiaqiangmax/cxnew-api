@@ -7833,6 +7833,17 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "No referral rewards available to transfer": "Không có phần thưởng giới thiệu nào khả dụng để chuyển",
+    "Transfer all to balance": "Chuyển tất cả vào số dư",
+    "Transferred {{quota}} to your balance": "Đã chuyển {{quota}} vào số dư của bạn",
+    "Transfer records": "Lịch sử chuyển",
+    "No transfer records yet": "Chưa có lịch sử chuyển",
+    "Failed to load transfer records": "Không thể tải lịch sử chuyển",
+    "Referral rewards transferred from your available balance to your wallet.": "Các phần thưởng giới thiệu đã chuyển từ số dư khả dụng vào ví của bạn.",
+    "Recharge Rebate Ratio (%)": "Tỷ lệ hoàn tiền nạp tiền (%)",
+    "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates.": "Phần trăm tiền nạp của người được mời được ghi cho người mời dưới dạng phần thưởng giới thiệu. Chỉ áp dụng cho các lần nạp sau khi thay đổi; 0 sẽ tắt hoàn tiền nạp.",
+    "Must be between 0 and 100": "Phải nằm trong khoảng từ 0 đến 100",
+    "Recharge rebate from an invited user's top-up {{quota}}": "Hoàn tiền nạp từ người dùng được mời {{quota}}"
   }
 }

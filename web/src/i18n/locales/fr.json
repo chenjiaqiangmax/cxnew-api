@@ -7833,6 +7833,17 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "No referral rewards available to transfer": "Aucune récompense de parrainage disponible à transférer",
+    "Transfer all to balance": "Tout transférer vers le solde",
+    "Transferred {{quota}} to your balance": "{{quota}} transféré vers votre solde",
+    "Transfer records": "Historique des transferts",
+    "No transfer records yet": "Aucun transfert pour le moment",
+    "Failed to load transfer records": "Échec du chargement de l'historique des transferts",
+    "Referral rewards transferred from your available balance to your wallet.": "Récompenses de parrainage transférées de votre solde disponible vers votre portefeuille.",
+    "Recharge Rebate Ratio (%)": "Taux de commission de recharge (%)",
+    "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates.": "Pourcentage de la recharge d'un utilisateur invité crédité au parrain en récompenses de parrainage. S'applique uniquement aux recharges effectuées après la modification ; 0 désactive les commissions de recharge.",
+    "Must be between 0 and 100": "Doit être compris entre 0 et 100",
+    "Recharge rebate from an invited user's top-up {{quota}}": "Commission de recharge d'un utilisateur invité {{quota}}"
   }
 }

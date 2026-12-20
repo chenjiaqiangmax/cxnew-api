@@ -7833,6 +7833,17 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "No referral rewards available to transfer": "Нет доступных реферальных вознаграждений для перевода",
+    "Transfer all to balance": "Перевести всё на баланс",
+    "Transferred {{quota}} to your balance": "{{quota}} переведено на ваш баланс",
+    "Transfer records": "История переводов",
+    "No transfer records yet": "История переводов пока пуста",
+    "Failed to load transfer records": "Не удалось загрузить историю переводов",
+    "Referral rewards transferred from your available balance to your wallet.": "Реферальные вознаграждения, переведённые с доступного баланса в кошелёк.",
+    "Recharge Rebate Ratio (%)": "Ставка вознаграждения за пополнение (%)",
+    "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates.": "Процент от пополнения приглашённого пользователя, зачисляемый пригласившему в виде реферального вознаграждения. Применяется только к пополнениям после изменения; 0 отключает вознаграждение.",
+    "Must be between 0 and 100": "Должно быть от 0 до 100",
+    "Recharge rebate from an invited user's top-up {{quota}}": "Вознаграждение за пополнение приглашённого пользователя {{quota}}"
   }
 }

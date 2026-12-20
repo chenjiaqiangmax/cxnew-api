@@ -7833,6 +7833,17 @@
     "Zhipu": "智谱",
     "Zhipu GLM": "智谱GLM",
     "Zhipu V4": "智谱 V4",
-    "Zoom": "缩放"
+    "Zoom": "缩放",
+    "No referral rewards available to transfer": "暂无可转入的邀请返利",
+    "Transfer all to balance": "全部转入余额",
+    "Transferred {{quota}} to your balance": "已将 {{quota}} 转入余额",
+    "Transfer records": "转入记录",
+    "No transfer records yet": "暂无转入记录",
+    "Failed to load transfer records": "加载转入记录失败",
+    "Referral rewards transferred from your available balance to your wallet.": "从可用邀请返利转入钱包余额的记录。",
+    "Recharge Rebate Ratio (%)": "充值返利比例（%）",
+    "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates.": "被邀请人充值到账后按此比例给邀请人记入邀请返利。仅对修改后的新充值生效；填 0 表示关闭充值返利。",
+    "Must be between 0 and 100": "必须在 0 到 100 之间",
+    "Recharge rebate from an invited user's top-up {{quota}}": "被邀请人充值返利 {{quota}}"
   }
 }

@@ -7833,6 +7833,17 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "No referral rewards available to transfer": "No referral rewards available to transfer",
+    "Transfer all to balance": "Transfer all to balance",
+    "Transferred {{quota}} to your balance": "Transferred {{quota}} to your balance",
+    "Transfer records": "Transfer records",
+    "No transfer records yet": "No transfer records yet",
+    "Failed to load transfer records": "Failed to load transfer records",
+    "Referral rewards transferred from your available balance to your wallet.": "Referral rewards transferred from your available balance to your wallet.",
+    "Recharge Rebate Ratio (%)": "Recharge Rebate Ratio (%)",
+    "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates.": "Percentage of an invited user's top-up credited to the inviter as referral rewards. Only applies to top-ups after the change; 0 disables recharge rebates.",
+    "Must be between 0 and 100": "Must be between 0 and 100",
+    "Recharge rebate from an invited user's top-up {{quota}}": "Recharge rebate from an invited user's top-up {{quota}}"
   }
 }
