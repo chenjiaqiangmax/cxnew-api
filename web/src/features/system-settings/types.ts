@@ -154,6 +154,11 @@ export type SiteSettings = {
   'legal.privacy_policy': string
   HeaderNavModules: string
   SidebarModulesAdmin: string
+  'community_group_setting.qq_group_enabled': boolean
+  'community_group_setting.qq_group_number': string
+  'community_group_setting.qq_group_share_url': string
+  'community_group_setting.wechat_group_enabled': boolean
+  'community_group_setting.wechat_group_qr_code': string
 }
 
 export type AuthSettings = {

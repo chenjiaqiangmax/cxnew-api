@@ -26,6 +26,7 @@ tiktoken_cache
 .plans
 .claude
 .cursor
+.mrdayone
 
 electron/node_modules
 electron/dist

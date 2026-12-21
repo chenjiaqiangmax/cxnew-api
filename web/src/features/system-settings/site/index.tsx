@@ -38,6 +38,11 @@ const defaultSiteSettings: SiteSettings = {
   'legal.privacy_policy': '',
   HeaderNavModules: '',
   SidebarModulesAdmin: '',
+  'community_group_setting.qq_group_enabled': false,
+  'community_group_setting.qq_group_number': '',
+  'community_group_setting.qq_group_share_url': '',
+  'community_group_setting.wechat_group_enabled': false,
+  'community_group_setting.wechat_group_qr_code': '',
 }
 
 export function SiteSettings() {

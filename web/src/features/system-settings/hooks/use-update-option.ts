@@ -49,6 +49,11 @@ const STATUS_RELATED_KEYS = new Set([
   'passkey.origins',
   'QuotaRemindEnabled',
   'QuotaRemindThreshold',
+  'community_group_setting.qq_group_enabled',
+  'community_group_setting.qq_group_number',
+  'community_group_setting.qq_group_share_url',
+  'community_group_setting.wechat_group_enabled',
+  'community_group_setting.wechat_group_qr_code',
 ])
 
 export function useUpdateOption() {

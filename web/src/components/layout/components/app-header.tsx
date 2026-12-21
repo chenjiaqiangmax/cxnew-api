@@ -28,6 +28,7 @@ import { useTopNavLinks } from '@/hooks/use-top-nav-links'
 import { defaultTopNavLinks } from '../config/top-nav.config'
 import type { TopNavLink } from '../types'
 import { Header } from './header'
+import { CommunityGroupEntries } from './community-group-entries'
 import { SystemBrand } from './system-brand'
 import { TopNav } from './top-nav'
 
@@ -113,9 +114,15 @@ export function AppHeader({
 
   return (
     <Header>
-      <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1'>
-        <SystemBrand variant='inline' />
-        <SystemUpdateAction presentation='version' />
+      <div className='@container/system-brand grid min-w-0 flex-1 grid-cols-[auto_1fr] items-center gap-1'>
+        <div className='flex min-w-0 items-center gap-1'>
+          <SystemBrand variant='inline' />
+          <SystemUpdateAction presentation='version' />
+        </div>
+        {/* Community entries sit centered in the gap between the brand and the top nav. */}
+        <div className='hidden min-w-0 items-center justify-center lg:flex'>
+          <CommunityGroupEntries />
+        </div>
       </div>
 
       {leftContent ? (
@@ -129,8 +136,9 @@ export function AppHeader({
               <TopNav links={links} />
             </div>
           )}
+          <CommunityGroupEntries className='lg:hidden' />
           {showSearch && (
-            <Search className='w-8 flex-none [&>span]:hidden sm:[&>span]:inline' />
+            <Search className='w-8 flex-none [&>span]:hidden sm:[&>span]:inline lg:w-9 lg:[&>kbd]:hidden lg:[&>span]:hidden xl:w-52 xl:[&>kbd]:flex xl:[&>span]:inline' />
           )}
           {showNotifications && (
             <NotificationPopover

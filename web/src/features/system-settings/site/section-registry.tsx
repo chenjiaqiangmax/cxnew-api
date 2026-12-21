@@ -28,6 +28,7 @@ import { NoticeSection } from '../maintenance/notice-section'
 import { SidebarModulesSection } from '../maintenance/sidebar-modules-section'
 import type { SiteSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
+import { CommunityGroupsSection } from './community-groups-section'
 
 const SITE_SECTIONS = [
   {
@@ -90,6 +91,28 @@ const SITE_SECTIONS = [
         />
       )
     },
+  },
+  {
+    id: 'community-groups',
+    titleKey: 'QQ & WeChat groups',
+    build: (settings: SiteSettings) => (
+      <CommunityGroupsSection
+        defaultValues={{
+          community_group_setting: {
+            qq_group_enabled:
+              settings['community_group_setting.qq_group_enabled'] ?? false,
+            qq_group_number:
+              settings['community_group_setting.qq_group_number'] ?? '',
+            qq_group_share_url:
+              settings['community_group_setting.qq_group_share_url'] ?? '',
+            wechat_group_enabled:
+              settings['community_group_setting.wechat_group_enabled'] ?? false,
+            wechat_group_qr_code:
+              settings['community_group_setting.wechat_group_qr_code'] ?? '',
+          },
+        }}
+      />
+    ),
   },
 ] as const
 

@@ -36,6 +36,7 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { defaultTopNavLinks } from '../config/top-nav.config'
 import type { TopNavLink } from '../types'
+import { CommunityGroupEntries } from './community-group-entries'
 import { HeaderLogo } from './header-logo'
 
 const AUTH_PROMPT_SECONDS = 5
@@ -215,7 +216,7 @@ export function PublicHeader(props: PublicHeaderProps) {
             )}
           >
             {/* Logo */}
-            <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-36'>
+            <div className='@container/system-brand flex min-w-0 shrink-0 items-center gap-1 lg:min-w-36'>
               <Link
                 to={homeUrl}
                 className='group flex min-w-0 items-center gap-2.5'
@@ -235,6 +236,11 @@ export function PublicHeader(props: PublicHeaderProps) {
                 </span>
               </Link>
               <SystemUpdateAction presentation='version' />
+            </div>
+
+            {/* Community entries centered between the logo and the navigation */}
+            <div className='hidden min-w-0 flex-1 items-center justify-center lg:flex'>
+              <CommunityGroupEntries />
             </div>
 
             {/* Desktop nav */}
@@ -312,6 +318,7 @@ export function PublicHeader(props: PublicHeaderProps) {
 
             {/* Mobile: compact actions + hamburger */}
             <div className='flex shrink-0 items-center gap-2 lg:hidden'>
+              <CommunityGroupEntries />
               {showThemeSwitch && <ThemeSwitch />}
               {showAuthButtons && !loading && isAuthenticated && (
                 <ProfileDropdown />
