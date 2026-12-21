@@ -32,6 +32,7 @@ import {
   ServerCog,
   Settings,
   ShieldCheck,
+  Store,
   Ticket,
   User,
   Users,
@@ -78,6 +79,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Overview'),
             url: '/dashboard/overview',
             icon: Activity,
+          },
+          {
+            title: t('Model Square'),
+            url: '/models-plaza',
+            icon: Store,
           },
           {
             title: t('Dashboard'),
