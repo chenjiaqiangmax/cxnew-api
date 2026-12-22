@@ -64,6 +64,7 @@ const defaultOperationsSettings: OperationsSettings = {
   'perf_metrics_setting.flush_interval': 5,
   'perf_metrics_setting.bucket_time': 'hour',
   'perf_metrics_setting.retention_days': 0,
+  'invoice_setting.wecom_webhook_url': '',
 }
 
 export function OperationsSettings() {

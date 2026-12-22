@@ -132,6 +132,10 @@ export function SidebarModulesSection({
         title: t('Profile'),
         description: t('Personal settings and profile management.'),
       },
+      invoice: {
+        title: t('My Invoices'),
+        description: t('Submit and track invoice requests.'),
+      },
       security: {
         title: t('Security & Access'),
         description: t('Manage your security settings and account access'),
@@ -161,6 +165,10 @@ export function SidebarModulesSection({
       subscription: {
         title: t('Subscription Management'),
         description: t('Manage subscription plans and pricing.'),
+      },
+      invoice: {
+        title: t('Invoice Management'),
+        description: t('Review and issue customer invoice requests.'),
       },
     },
   }

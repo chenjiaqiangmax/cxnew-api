@@ -378,6 +378,10 @@ func migrateDB() error {
 		&CasbinRule{},
 		&AuthzRole{},
 		&UserAccessToken{},
+		&InvoiceTitle{},
+		&InvoiceRequest{},
+		&InvoiceItem{},
+		&InvoiceFile{},
 	)
 	if err != nil {
 		return err

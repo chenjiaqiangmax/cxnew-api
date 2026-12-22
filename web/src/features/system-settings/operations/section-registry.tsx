@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { SystemBehaviorSection } from '../general/system-behavior-section'
 import { EmailSettingsSection } from '../integrations/email-settings-section'
+import { InvoiceNotificationSection } from '../integrations/invoice-notification-section'
 import { MonitoringSettingsSection } from '../integrations/monitoring-settings-section'
 import { WorkerSettingsSection } from '../integrations/worker-settings-section'
 import { LogSettingsSection } from '../maintenance/log-settings-section'
@@ -136,6 +137,18 @@ const OPERATIONS_SECTIONS = [
             settings['performance_setting.monitor_memory_threshold'] ?? 90,
           'performance_setting.monitor_disk_threshold':
             settings['performance_setting.monitor_disk_threshold'] ?? 95,
+        }}
+      />
+    ),
+  },
+  {
+    id: 'invoice-notification',
+    titleKey: 'Invoice notification',
+    build: (settings: OperationsSettings) => (
+      <InvoiceNotificationSection
+        defaultValues={{
+          'invoice_setting.wecom_webhook_url':
+            settings['invoice_setting.wecom_webhook_url'] ?? '',
         }}
       />
     ),

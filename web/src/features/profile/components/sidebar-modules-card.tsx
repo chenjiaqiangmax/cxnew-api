@@ -134,6 +134,11 @@ export function SidebarModulesCard() {
           title: t('Security & Access'),
           description: t('Manage your security settings and account access'),
         },
+        {
+          key: 'invoice',
+          title: t('My Invoices'),
+          description: t('Submit and track invoice requests'),
+        },
       ],
     },
   ]

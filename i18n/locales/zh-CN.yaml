@@ -100,3 +100,9 @@ channel.upstream_update_failed_channels: "失败渠道 ID（展示 {{.Shown}}/{{
 channel.upstream_update_more_omitted: "（其余 {{.Count}} 个已省略）"
 
 channel.notify_scheduled_subject: "渠道“{{.Name}}” (#{{.Id}}) 插件通知"
+
+# Invoice issued notices
+email.invoice_issued.subject: "{{.SystemName}} — 发票已开具"
+email.invoice_issued.intro: "您的开票申请 {{.RequestNo}} 已开具。"
+email.invoice_issued.detail: "抬头：{{.Title}}；发票号码：{{.InvoiceNo}}；开票日期：{{.IssuedDate}}；金额：{{.Amount}}"
+email.invoice_issued.link: "请登录后在「我的发票」中查看并下载：<a href='{{.Link}}'>{{.Link}}</a>"

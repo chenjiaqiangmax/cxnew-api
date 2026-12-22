@@ -122,3 +122,11 @@ const (
 	MsgChannelUpstreamUpdateFailedChannels  = "channel.upstream_update_failed_channels"
 	MsgChannelUpstreamUpdateMoreOmitted     = "channel.upstream_update_more_omitted"
 )
+
+// Invoice issued notices sent to the email on the invoice request
+const (
+	MsgInvoiceIssuedSubject = "email.invoice_issued.subject"
+	MsgInvoiceIssuedIntro   = "email.invoice_issued.intro"
+	MsgInvoiceIssuedDetail  = "email.invoice_issued.detail"
+	MsgInvoiceIssuedLink    = "email.invoice_issued.link"
+)

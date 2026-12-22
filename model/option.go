@@ -252,6 +252,9 @@ func validateOptionValue(key string, value string) error {
 	if err := system_setting.ValidateCommunityGroupOption(key, value); err != nil {
 		return err
 	}
+	if err := system_setting.ValidateInvoiceSettingOption(key, value); err != nil {
+		return err
+	}
 	if key == "EmailProvider" || key == "ResendApiKey" || key == "ResendFrom" {
 		if key == "EmailProvider" && value != "smtp" && value != "resend" {
 			return common.NewMessage("Email sending method must be SMTP or Resend")

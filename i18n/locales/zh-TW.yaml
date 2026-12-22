@@ -100,3 +100,9 @@ channel.upstream_update_failed_channels: "失敗管道 ID（顯示 {{.Shown}}/{{
 channel.upstream_update_more_omitted: "（其餘 {{.Count}} 個已省略）"
 
 channel.notify_scheduled_subject: "渠道「{{.Name}}」(#{{.Id}}) 外掛通知"
+
+# Invoice issued notices
+email.invoice_issued.subject: "{{.SystemName}} — 發票已開立"
+email.invoice_issued.intro: "您的開票申請 {{.RequestNo}} 已開立。"
+email.invoice_issued.detail: "擡頭：{{.Title}}；發票號碼：{{.InvoiceNo}}；開票日期：{{.IssuedDate}}；金額：{{.Amount}}"
+email.invoice_issued.link: "請登入後在「我的發票」中檢視並下載：<a href='{{.Link}}'>{{.Link}}</a>"

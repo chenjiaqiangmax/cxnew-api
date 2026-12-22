@@ -99,3 +99,9 @@ channel.upstream_update_failed_channels: "Failed channel IDs (showing {{.Shown}}
 channel.upstream_update_more_omitted: " ({{.Count}} more omitted)"
 
 channel.notify_scheduled_subject: "Channel \"{{.Name}}\" (#{{.Id}}) plugin notification"
+
+# Invoice issued notices
+email.invoice_issued.subject: "{{.SystemName}} — Invoice issued"
+email.invoice_issued.intro: "Your invoice request {{.RequestNo}} has been issued."
+email.invoice_issued.detail: "Title: {{.Title}}; Invoice number: {{.InvoiceNo}}; Issue date: {{.IssuedDate}}; Amount: {{.Amount}}"
+email.invoice_issued.link: "View and download the invoice in <a href='{{.Link}}'>{{.Link}}</a>"
