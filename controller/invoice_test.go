@@ -3,11 +3,15 @@ package controller
 import (
 	"bufio"
 	"bytes"
+	"encoding/base64"
 	"fmt"
+	"io"
+	"mime"
 	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/mail"
 	"net/textproto"
 	"os"
 	"strings"
@@ -496,6 +500,42 @@ func startFakeSMTP(t *testing.T) (host string, port int, received chan string) {
 	return "127.0.0.1", addr.Port, messages
 }
 
+// extractInvoiceEmailAttachment 解析假 SMTP 收到的邮件报文，取出唯一的附件
+// 文件名与 base64 解码后的原始字节。
+func extractInvoiceEmailAttachment(t *testing.T, message string) (string, []byte) {
+	t.Helper()
+	parsed, err := mail.ReadMessage(strings.NewReader(message))
+	require.NoError(t, err)
+	mediaType, params, err := mime.ParseMediaType(parsed.Header.Get("Content-Type"))
+	require.NoError(t, err)
+	require.Equal(t, "multipart/mixed", mediaType)
+	reader := multipart.NewReader(parsed.Body, params["boundary"])
+	for {
+		part, err := reader.NextPart()
+		if err == io.EOF {
+			break
+		}
+		require.NoError(t, err)
+		dispositionHeader := part.Header.Get("Content-Disposition")
+		if dispositionHeader == "" {
+			continue
+		}
+		disposition, dispositionParams, err := mime.ParseMediaType(dispositionHeader)
+		require.NoError(t, err)
+		if disposition != "attachment" {
+			continue
+		}
+		encoded, err := io.ReadAll(part)
+		require.NoError(t, err)
+		cleaned := strings.NewReplacer("\r", "", "\n", "").Replace(string(encoded))
+		decoded, err := base64.StdEncoding.DecodeString(cleaned)
+		require.NoError(t, err)
+		return dispositionParams["filename"], decoded
+	}
+	t.Fatal("expected the invoice email to carry an attachment")
+	return "", nil
+}
+
 func TestInvoiceIssueFileAndEmail(t *testing.T) {
 	db := setupInvoiceTestDB(t)
 	userA, userB, admin := 401, 402, 900
@@ -545,6 +585,10 @@ func TestInvoiceIssueFileAndEmail(t *testing.T) {
 		require.Contains(t, message, "FP20260001")
 		require.Contains(t, message, "https://newapi.example.com/invoices")
 		require.Contains(t, message, "finance@example.com")
+		// 开票邮件必须带发票文件附件（multipart/mixed 中的 attachment 部分）
+		attachmentName, attachmentData := extractInvoiceEmailAttachment(t, message)
+		require.Equal(t, "发票.pdf", attachmentName)
+		require.Equal(t, pdfData, attachmentData)
 	case <-time.After(3 * time.Second):
 		t.Fatal("expected invoice issued email to be sent")
 	}

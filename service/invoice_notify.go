@@ -196,5 +196,13 @@ func NotifyInvoiceIssued(userId int, req *model.InvoiceRequest) error {
 		"Link": html.EscapeString(link),
 	})
 	content := fmt.Sprintf("<p>%s</p><p>%s</p><p>%s</p>", intro, detail, linkText)
-	return common.SendEmail(subject, req.Email, content)
+	file, err := model.GetInvoiceFile(req.Id)
+	if err != nil {
+		return fmt.Errorf("failed to load invoice file: %w", err)
+	}
+	return common.SendEmailWithAttachments(subject, req.Email, content, []common.EmailAttachment{{
+		FileName:    file.FileName,
+		ContentType: file.FileMime,
+		Data:        file.FileData,
+	}})
 }

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/base64"
 	"errors"
 	"io"
 	"net/http"
@@ -64,7 +65,10 @@ func TestResendDeliversThroughSelectedProvider(t *testing.T) {
 			Subject string   `json:"subject"`
 			HTML    string   `json:"html"`
 		}
-		require.NoError(t, common.DecodeJson(request.Body, &body))
+		raw, err := io.ReadAll(request.Body)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), `"attachments"`, "a mail without attachments must keep the original payload shape")
+		require.NoError(t, common.Unmarshal(raw, &body))
 		assert.Equal(t, `"New API" <sender@example.com>`, body.From)
 		assert.Equal(t, []string{"one@example.com", "two@example.com"}, body.To)
 		assert.Equal(t, "验证码", body.Subject)
@@ -73,6 +77,31 @@ func TestResendDeliversThroughSelectedProvider(t *testing.T) {
 	})
 	require.NoError(t, common.SendEmail("验证码", "one@example.com; two@example.com", "<p>123456</p>"))
 	assert.Equal(t, 1, calls, "no SMTP configuration is needed and no duplicate request is made")
+}
+
+func TestResendSendsEmailAttachments(t *testing.T) {
+	configureEmailDelivery(t, map[string]string{"EmailProvider": "resend", "ResendApiKey": "test-key", "ResendFrom": "sender@example.com"})
+	var payload struct {
+		Attachments []struct {
+			Filename    string `json:"filename"`
+			ContentType string `json:"content_type"`
+			Content     string `json:"content"`
+		} `json:"attachments"`
+	}
+	http.DefaultTransport = emailHTTPTransport(func(request *http.Request) (*http.Response, error) {
+		require.NoError(t, common.DecodeJson(request.Body, &payload))
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"email-test-id"}`)), Header: make(http.Header)}, nil
+	})
+	pdf := []byte("%PDF-1.4 invoice attachment")
+	require.NoError(t, common.SendEmailWithAttachments("发票", "one@example.com", "<p>invoice</p>", []common.EmailAttachment{{
+		FileName: "发票.pdf", ContentType: "application/pdf", Data: pdf,
+	}}))
+	require.Len(t, payload.Attachments, 1)
+	assert.Equal(t, "发票.pdf", payload.Attachments[0].Filename)
+	assert.Equal(t, "application/pdf", payload.Attachments[0].ContentType)
+	decoded, err := base64.StdEncoding.DecodeString(payload.Attachments[0].Content)
+	require.NoError(t, err)
+	assert.Equal(t, pdf, decoded)
 }
 
 func TestResendFailuresDoNotRetryFallbackOrExposeSensitiveContent(t *testing.T) {

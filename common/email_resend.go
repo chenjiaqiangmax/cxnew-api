@@ -3,12 +3,19 @@ package common
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/mail"
 	"strings"
 	"time"
 )
+
+type resendEmailAttachment struct {
+	Filename    string `json:"filename"`
+	ContentType string `json:"content_type,omitempty"`
+	Content     string `json:"content"`
+}
 
 var resendEmailClient = &http.Client{
 	Timeout: 20 * time.Second,
@@ -37,7 +44,7 @@ func ValidateResendConfiguration(apiKey, from string) error {
 // OWASP Authentication / Session Management / Forgot Password cheat sheets:
 // do not expose credentials, verification codes or reset links in errors/logs.
 // This transport does not change token expiry, single-use or session rules.
-func sendResendEmail(apiKey, from, systemName, subject, receiver, content string) error {
+func sendResendEmail(apiKey, from, systemName, subject, receiver, content string, attachments []EmailAttachment) error {
 	if err := ValidateResendConfiguration(apiKey, from); err != nil {
 		return err
 	}
@@ -54,12 +61,21 @@ func sendResendEmail(apiKey, from, systemName, subject, receiver, content string
 		}
 		to = append(to, recipient.Address)
 	}
-	payload, err := Marshal(struct {
-		From    string   `json:"from"`
-		To      []string `json:"to"`
-		Subject string   `json:"subject"`
-		HTML    string   `json:"html"`
-	}{sender.String(), to, subject, content})
+	payloadBody := struct {
+		From        string                  `json:"from"`
+		To          []string                `json:"to"`
+		Subject     string                  `json:"subject"`
+		HTML        string                  `json:"html"`
+		Attachments []resendEmailAttachment `json:"attachments,omitempty"`
+	}{sender.String(), to, subject, content, nil}
+	for _, attachment := range attachments {
+		payloadBody.Attachments = append(payloadBody.Attachments, resendEmailAttachment{
+			Filename:    sanitizeEmailAttachmentFileName(attachment.FileName),
+			ContentType: attachment.ContentType,
+			Content:     base64.StdEncoding.EncodeToString(attachment.Data),
+		})
+	}
+	payload, err := Marshal(payloadBody)
 	if err != nil {
 		return NewMessage("Resend request failed")
 	}
