@@ -34,6 +34,7 @@ function model(overrides: Partial<ModelStatusModel>): ModelStatusModel {
     success_rate: 0,
     avg_latency_ms: 0,
     avg_ttft_ms: 0,
+    avg_tps: 0,
     last_bucket_ts: 0,
     ...overrides,
   }

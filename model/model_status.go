@@ -20,6 +20,8 @@ type ModelStatusBucket struct {
 	TotalLatencyMs int64  `gorm:"column:total_latency_ms"`
 	TtftSumMs      int64  `gorm:"column:ttft_sum_ms"`
 	TtftCount      int64  `gorm:"column:ttft_count"`
+	OutputTokens   int64  `gorm:"column:output_tokens"`
+	GenerationMs   int64  `gorm:"column:generation_ms"`
 	LastBucketTs   int64  `gorm:"column:last_bucket_ts"`
 }
 
@@ -36,7 +38,8 @@ func GetModelStatusBuckets(groups []string, startTs int64, endTs int64) ([]Model
 		Select(commonGroupCol+" AS group_name, model_name, "+
 			"SUM(request_count) AS request_count, SUM(success_count) AS success_count, "+
 			"SUM(total_latency_ms) AS total_latency_ms, SUM(ttft_sum_ms) AS ttft_sum_ms, "+
-			"SUM(ttft_count) AS ttft_count, MAX(bucket_ts) AS last_bucket_ts").
+			"SUM(ttft_count) AS ttft_count, SUM(output_tokens) AS output_tokens, "+
+			"SUM(generation_ms) AS generation_ms, MAX(bucket_ts) AS last_bucket_ts").
 		Where("bucket_ts >= ? AND bucket_ts <= ?", startTs, endTs).
 		Where(commonGroupCol+" IN ?", groups).
 		Group(commonGroupCol + ", model_name").

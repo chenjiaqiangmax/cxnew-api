@@ -78,7 +78,11 @@ function applyFilters(
       if (query !== '' && models.length === 0) {
         continue
       }
-      groups.push({ group: group.group, models })
+      groups.push({
+        group: group.group,
+        avg_tps: group.avg_tps,
+        models,
+      })
     }
     if (groups.length > 0) {
       filtered.push({ vendor: vendor.vendor, groups })

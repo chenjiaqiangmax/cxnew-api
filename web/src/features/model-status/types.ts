@@ -26,6 +26,8 @@ export type ModelStatusModel = {
   success_rate: number
   avg_latency_ms: number
   avg_ttft_ms: number
+  /** Output speed from perf_metrics (output_tokens / generation_ms), 0 when unavailable. */
+  avg_tps: number
   /**
    * Start of the newest hourly bucket with traffic, 0 when the window has no
    * record. Bucket granularity is why the UI shows "MM-DD HH:00" rather than a
@@ -36,6 +38,8 @@ export type ModelStatusModel = {
 
 export type ModelStatusGroup = {
   group: string
+  /** Group-level output speed derived from the same perf_metrics rows. */
+  avg_tps: number
   /** Empty means the group exists but has no enabled model. */
   models: ModelStatusModel[]
 }

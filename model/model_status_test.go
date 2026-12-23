@@ -59,8 +59,8 @@ func TestGetModelStatusBucketsAggregatesByGroupAndModel(t *testing.T) {
 			db := useModelStatusDB(t, dialect)
 
 			metrics := []PerfMetric{
-				{ModelName: "gpt-4o", Group: "default", BucketTs: 1000, RequestCount: 40, SuccessCount: 39, TotalLatencyMs: 42000, TtftSumMs: 12000, TtftCount: 40},
-				{ModelName: "gpt-4o", Group: "default", BucketTs: 2000, RequestCount: 35, SuccessCount: 34, TotalLatencyMs: 38000, TtftSumMs: 11000, TtftCount: 35},
+				{ModelName: "gpt-4o", Group: "default", BucketTs: 1000, RequestCount: 40, SuccessCount: 39, TotalLatencyMs: 42000, TtftSumMs: 12000, TtftCount: 40, OutputTokens: 6000, GenerationMs: 30000},
+				{ModelName: "gpt-4o", Group: "default", BucketTs: 2000, RequestCount: 35, SuccessCount: 34, TotalLatencyMs: 38000, TtftSumMs: 11000, TtftCount: 35, OutputTokens: 9000, GenerationMs: 45000},
 				// 不在传入的分组里，不应出现在结果中
 				{ModelName: "gpt-4o", Group: "vip", BucketTs: 1000, RequestCount: 70, SuccessCount: 52, TotalLatencyMs: 50000, TtftSumMs: 15000, TtftCount: 70},
 				// 桶在时间窗外
@@ -79,6 +79,8 @@ func TestGetModelStatusBucketsAggregatesByGroupAndModel(t *testing.T) {
 			assert.Equal(t, int64(80000), bucket.TotalLatencyMs)
 			assert.Equal(t, int64(23000), bucket.TtftSumMs)
 			assert.Equal(t, int64(75), bucket.TtftCount)
+			assert.Equal(t, int64(15000), bucket.OutputTokens)
+			assert.Equal(t, int64(75000), bucket.GenerationMs)
 			assert.Equal(t, int64(2000), bucket.LastBucketTs)
 		})
 	}

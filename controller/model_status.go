@@ -26,11 +26,13 @@ type modelStatusModel struct {
 	SuccessRate  float64 `json:"success_rate"`
 	AvgLatencyMs int64   `json:"avg_latency_ms"`
 	AvgTtftMs    int64   `json:"avg_ttft_ms"`
+	AvgTps       float64 `json:"avg_tps"`
 	LastBucketTs int64   `json:"last_bucket_ts"`
 }
 
 type modelStatusGroup struct {
 	Group  string             `json:"group"`
+	AvgTps float64            `json:"avg_tps"`
 	Models []modelStatusModel `json:"models"`
 }
 
@@ -132,6 +134,7 @@ func GetModelStatus(c *gin.Context) {
 		groupSet[vendorName][pair.Group] = struct{}{}
 	}
 
+	byGroupModel := map[string]model.ModelStatusBucket{}
 	if resp.MetricsEnabled {
 		buckets, err := model.GetModelStatusBuckets(groups, startTs, endTs)
 		if err != nil {
@@ -140,7 +143,6 @@ func GetModelStatus(c *gin.Context) {
 		}
 		// perf_metrics 里出现、但 abilities 里已不存在的组合（模型刚从渠道移除）
 		// 直接忽略：该模型已不可路由，展示它是误导。
-		byGroupModel := make(map[string]model.ModelStatusBucket, len(buckets))
 		for _, bucket := range buckets {
 			byGroupModel[bucket.Group+"\x00"+bucket.ModelName] = bucket
 		}
@@ -159,6 +161,7 @@ func GetModelStatus(c *gin.Context) {
 			if bucket.TtftCount > 0 {
 				entry.AvgTtftMs = bucket.TtftSumMs / bucket.TtftCount
 			}
+			entry.AvgTps = modelStatusTps(bucket.OutputTokens, bucket.GenerationMs)
 		}
 	}
 
@@ -178,6 +181,7 @@ func GetModelStatus(c *gin.Context) {
 		vendorEntry := modelStatusVendor{Vendor: vendorName, Groups: make([]modelStatusGroup, 0, len(groupNames))}
 		for _, groupName := range groupNames {
 			groupModels := make([]modelStatusModel, 0)
+			var outputTokens, generationMs int64
 			for _, pair := range pairs {
 				if pair.Group != groupName {
 					continue
@@ -194,6 +198,10 @@ func GetModelStatus(c *gin.Context) {
 					continue
 				}
 				groupModels = append(groupModels, *entry)
+				if bucket, ok := byGroupModel[groupName+"\x00"+pair.Model]; ok {
+					outputTokens += bucket.OutputTokens
+					generationMs += bucket.GenerationMs
+				}
 			}
 			// 有流量的模型排前面，同流量按名字排，界面顺序稳定可预期。
 			sort.SliceStable(groupModels, func(i, j int) bool {
@@ -202,7 +210,11 @@ func GetModelStatus(c *gin.Context) {
 				}
 				return groupModels[i].Model < groupModels[j].Model
 			})
-			vendorEntry.Groups = append(vendorEntry.Groups, modelStatusGroup{Group: groupName, Models: groupModels})
+			vendorEntry.Groups = append(vendorEntry.Groups, modelStatusGroup{
+				Group:  groupName,
+				AvgTps: modelStatusTps(outputTokens, generationMs),
+				Models: groupModels,
+			})
 		}
 		resp.Vendors = append(resp.Vendors, vendorEntry)
 	}
@@ -216,4 +228,13 @@ func GetModelStatus(c *gin.Context) {
 
 func roundTo2(value float64) float64 {
 	return float64(int64(value*100+0.5)) / 100
+}
+
+// modelStatusTps 用与性能指标页相同的口径（output_tokens / generation_ms）
+// 从 perf_metrics 已落库的字段得出 TPS；没有生成耗时的样本返回 0。
+func modelStatusTps(outputTokens int64, generationMs int64) float64 {
+	if outputTokens <= 0 || generationMs <= 0 {
+		return 0
+	}
+	return roundTo2(float64(outputTokens) / (float64(generationMs) / 1000.0))
 }

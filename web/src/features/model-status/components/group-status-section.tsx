@@ -27,7 +27,7 @@ import {
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import dayjs from '@/lib/dayjs'
-import { formatNumber } from '@/lib/format'
+import { formatThroughput } from '@/features/performance-metrics/lib/format'
 import { cn } from '@/lib/utils'
 
 import {
@@ -152,6 +152,13 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
         <span className='text-muted-foreground'>
           {t('Model Status: count', { count: props.group.models.length })}
         </span>
+        {props.group.avg_tps > 0 ? (
+          <span className='text-muted-foreground text-[11px] font-normal tabular-nums'>
+            {t('Model Status: group tps', {
+              tps: formatThroughput(props.group.avg_tps),
+            })}
+          </span>
+        ) : null}
         <span className='text-muted-foreground ml-auto text-[11px] font-normal tabular-nums'>
           {summary.lastTs > 0
             ? t('Model Status: last check', {
@@ -233,10 +240,10 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
                   header: t('Model Status: first token'),
                   className: cn(
                     tableStyles.compactHeaderCellRight,
-                    'hidden w-16 @min-[560px]/vendor:table-cell'
+                    'w-16'
                   ),
                   cellClassName: cn(
-                    'hidden text-right tabular-nums @min-[560px]/vendor:table-cell',
+                    'text-right tabular-nums',
                     tableStyles.compactCell
                   ),
                   cell: (model) => formatDuration(model.avg_ttft_ms),
@@ -246,23 +253,23 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
                   header: t('Model Status: avg latency'),
                   className: cn(
                     tableStyles.compactHeaderCellRight,
-                    'hidden w-16 @min-[560px]/vendor:table-cell'
+                    'w-16'
                   ),
                   cellClassName: cn(
-                    'hidden text-right tabular-nums @min-[560px]/vendor:table-cell',
+                    'text-right tabular-nums',
                     tableStyles.compactCell
                   ),
                   cell: (model) => formatDuration(model.avg_latency_ms),
                 },
                 {
-                  id: 'requests',
-                  header: t('Model Status: requests'),
-                  className: cn(tableStyles.compactHeaderCellRight, 'w-12'),
+                  id: 'tps',
+                  header: t('Model Status: tps'),
+                  className: cn(tableStyles.compactHeaderCellRight, 'w-16'),
                   cellClassName: cn(
                     'text-right tabular-nums',
                     tableStyles.compactCell
                   ),
-                  cell: (model) => formatNumber(model.request_count),
+                  cell: (model) => formatThroughput(model.avg_tps),
                 },
                 {
                   id: 'lastCheck',

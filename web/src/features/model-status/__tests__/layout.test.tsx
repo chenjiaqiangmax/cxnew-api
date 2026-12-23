@@ -37,6 +37,7 @@ const queryData: ModelStatusData = {
       groups: [
         {
           group: 'default',
+          avg_tps: 42,
           models: [
             {
               model: 'acme-chat',
@@ -45,6 +46,7 @@ const queryData: ModelStatusData = {
               success_rate: 99,
               avg_latency_ms: 1200,
               avg_ttft_ms: 300,
+              avg_tps: 42.5,
               last_bucket_ts: 1760000000,
             },
           ],
@@ -56,6 +58,7 @@ const queryData: ModelStatusData = {
       groups: [
         {
           group: 'vip',
+          avg_tps: 0,
           models: [
             {
               model: 'globex-chat',
@@ -64,6 +67,7 @@ const queryData: ModelStatusData = {
               success_rate: 0,
               avg_latency_ms: 0,
               avg_ttft_ms: 0,
+              avg_tps: 0,
               last_bucket_ts: 0,
             },
           ],
@@ -193,7 +197,7 @@ describe('model status page layout', () => {
     expect(acme.querySelector('table')).toBeNull()
   })
 
-  it('hides secondary latency columns when the vendor card is narrow but keeps last check', async () => {
+  it('keeps first-token and avg-latency columns visible on every vendor card width', async () => {
     const { container } = renderPage()
     await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
 
@@ -203,8 +207,8 @@ describe('model status page layout', () => {
     const headerClass = (key: string) =>
       headers.find((th) => th.textContent === key)?.className ?? ''
     // 测试环境的 i18n 没有加载翻译，表头文本就是原始 key。
-    expect(headerClass('Model Status: first token')).toContain('hidden')
-    expect(headerClass('Model Status: avg latency')).toContain('hidden')
+    expect(headerClass('Model Status: first token')).not.toContain('hidden')
+    expect(headerClass('Model Status: avg latency')).not.toContain('hidden')
     expect(headerClass('Model Status: last check short')).not.toContain(
       'hidden'
     )
@@ -277,6 +281,20 @@ describe('model status page layout', () => {
     )
     expect(vendorCards(container)).toHaveLength(2)
     expect(totals()[0]).toBe('Model Status: groups2')
+  })
+
+  it('replaces the request count column with TPS from the API payload', async () => {
+    const { container } = renderPage()
+    await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
+
+    const acme = vendorCard(container, 'Acme')
+    fireEvent.click(groupToggle(acme, 'default'))
+    const headers = [...acme.querySelectorAll('th')].map(
+      (th) => th.textContent
+    )
+    expect(headers).toContain('Model Status: tps')
+    expect(headers).not.toContain('Model Status: requests')
+    expect(acme.querySelector('table')?.textContent).toContain('42.5 t/s')
   })
 
   it('keeps totals in a compact two-by-two grid on phones and one row on desktop', async () => {
