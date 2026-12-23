@@ -125,7 +125,7 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
         aria-expanded={expanded}
         className={cn(
           // 左侧强调条始终占位（透明），展开时才着色，避免切换时横向跳动。
-          'focus-visible:ring-ring/50 flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 border-l-2 px-3 py-2 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none',
+          'focus-visible:ring-ring/50 flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 border-l-2 px-2 py-1 text-left text-[11px] transition-colors focus-visible:ring-2 focus-visible:outline-none',
           expanded
             ? 'border-primary bg-muted/60'
             : 'hover:bg-muted/40 border-transparent'
@@ -133,7 +133,7 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
       >
         <ChevronRight
           className={cn(
-            'text-muted-foreground size-3.5 shrink-0 transition-transform',
+            'text-muted-foreground size-3 shrink-0 transition-transform',
             expanded && 'rotate-90'
           )}
           aria-hidden='true'
@@ -171,7 +171,7 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
         </span>
       </button>
       {expanded ? (
-        <div className='px-3 pt-0.5 pb-2.5'>
+        <div className='px-2 pt-0.5 pb-1.5'>
           {props.group.models.length === 0 ? (
             // 分组存在但没有模型：保留区块，只在这里说明，
             // 否则用户会以为整个分组消失了。
@@ -182,14 +182,17 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
         <StaticDataTable
           data={props.group.models}
           getRowKey={(model) => model.model}
-          tableClassName='[&_th]:px-1 [&_td]:px-1'
+          // 共享 TableBody 默认 [&>tr]:h-15（60px）、Table 默认 [&_td]:text-sm，
+          // 这里按密度要求覆盖成本页的紧凑行高与小字号；字号用 ! 是因为
+          // 两者特异性相同，只能靠 important 稳定压过共享样式。
+          tableClassName='[&_tbody>tr]:h-auto [&_th]:h-auto [&_th]:px-1 [&_th]:py-1 [&_th]:text-[10px]! [&_td]:px-1 [&_td]:py-1 [&_td]:text-[11px]!'
           headerRowClassName={tableStyles.compactHeaderRow}
           columns={[
             {
               id: 'model',
               header: t('Model Status: model'),
               className: tableStyles.compactHeaderCell,
-              cellClassName: cn('break-all font-mono text-xs', tableStyles.compactCell),
+              cellClassName: cn('break-all font-mono text-[11px]', tableStyles.compactCell),
               cell: (model) => model.model,
             },
             {
@@ -211,7 +214,7 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
             {
               id: 'successRate',
               header: t('Model Status: success rate'),
-              className: tableStyles.compactHeaderCell,
+              className: cn(tableStyles.compactHeaderCell, 'w-14'),
               cellClassName: cn('tabular-nums', tableStyles.compactCell),
               cell: (model) =>
                 model.request_count > 0
@@ -247,7 +250,7 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
             {
               id: 'requests',
               header: t('Model Status: requests'),
-              className: tableStyles.compactHeaderCell,
+              className: cn(tableStyles.compactHeaderCell, 'w-12'),
               cellClassName: cn('tabular-nums', tableStyles.compactCell),
               cell: (model) => model.request_count,
             },

@@ -133,11 +133,11 @@ describe('model status page layout', () => {
 
     const cards = vendorCards(container)
     const flow = cards[0].parentElement
-    expect(flow).toHaveClass('xl:columns-2', 'gap-x-3')
+    expect(flow).toHaveClass('xl:columns-2', 'gap-x-2')
     expect(flow).not.toHaveClass('grid')
     // 每张卡片要避免被拆到两列里，并保留列内垂直间距。
     for (const card of cards) {
-      expect(card).toHaveClass('break-inside-avoid', 'mb-3')
+      expect(card).toHaveClass('break-inside-avoid', 'mb-2')
     }
     // 每个供应商恰好一张卡片，卡片里不能再嵌套同一层级的卡片。
     for (const card of cards) {
@@ -158,6 +158,21 @@ describe('model status page layout', () => {
     expect(acme.querySelector('table')).toBeNull()
     // 供应商卡片里只应该有它自己的分组，不混入另一个供应商的分组。
     expect(acme.textContent).not.toContain('globex-chat')
+  })
+
+  it('renders vendor groups expanded without any vendor-level collapse control', async () => {
+    const { container } = renderPage()
+    await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
+
+    const acme = vendorCard(container, 'Acme')
+    // 供应商卡片头部只有标题与汇总文字，不再有折叠开关。
+    const header = acme.querySelector('[data-slot=card-header]')
+    expect(header?.querySelector('button')).toBeNull()
+    expect(acme.querySelector('button[aria-expanded]')?.textContent).toContain(
+      'default'
+    )
+    // 不经任何点击，卡片内已渲染出全部分组区块（分组自身仍是折叠的）。
+    expect(acme.querySelectorAll('section')).toHaveLength(1)
   })
 
   it('expands the group on click and collapses it again on the second click', async () => {
@@ -216,5 +231,32 @@ describe('model status page layout', () => {
     expect(
       vipToggle.querySelector('[data-slot=status-badge]')?.textContent
     ).toBe('Model Status: no record')
+  })
+
+  it('overrides the shared table row height so expanded rows stay compact', async () => {
+    const { container } = renderPage()
+    await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
+
+    fireEvent.click(groupToggle(vendorCard(container, 'Acme'), 'default'))
+    const table = vendorCard(container, 'Acme').querySelector('table')
+    // 共享 TableBody 带 [&>tr]:h-15（60px），页面必须把它覆盖回自适应高度，
+    // 否则每个模型行都会被撑到 60px，密度就回去了。
+    expect(table?.className).toContain('[&_tbody>tr]:h-auto')
+    expect(table?.className).toContain('[&_td]:text-[11px]!')
+  })
+
+  it('keeps the summary cards on one compact row with a semantic color bar', async () => {
+    const { container } = renderPage()
+    await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
+
+    const cards = [...container.querySelectorAll<HTMLElement>('[data-slot=card]')]
+      .filter((card) => !card.className.includes('@container/vendor'))
+    expect(cards).toHaveLength(4)
+    for (const card of cards) {
+      // 图标色条是绝对定位的装饰，不应占据可读文本空间。
+      const bar = card.querySelector('span[aria-hidden="true"]')
+      expect(bar?.className).toContain('absolute')
+      expect(card.className).toContain('py-1.5')
+    }
   })
 })

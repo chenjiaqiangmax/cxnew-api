@@ -32,16 +32,25 @@ function SummaryCard(props: {
   label: string
   value: number
   valueClassName?: string
+  barClassName: string
 }) {
   return (
-    <Card className='py-3'>
+    <Card className='relative overflow-hidden py-1.5'>
+      {/* 左侧色条：按可用/异常等语义区分，比堆字更容易一眼扫到。 */}
+      <span
+        aria-hidden='true'
+        className={cn(
+          'absolute inset-y-0 left-0 w-0.5',
+          props.barClassName
+        )}
+      />
       <CardContent className='px-3'>
-        <p className='text-muted-foreground text-xs font-medium'>
+        <p className='text-muted-foreground text-[11px] font-medium'>
           {props.label}
         </p>
         <p
           className={cn(
-            'mt-1 text-2xl font-semibold tabular-nums',
+            'mt-0.5 text-xl leading-none font-semibold tabular-nums',
             props.valueClassName
           )}
         >
@@ -57,12 +66,17 @@ export function SummaryCards(props: SummaryCardsProps) {
   const { t } = useTranslation()
 
   return (
-    <div className='grid gap-2 sm:grid-cols-2 lg:grid-cols-4'>
-      <SummaryCard label={t('Model Status: groups')} value={props.groupCount} />
+    <div className='grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4'>
+      <SummaryCard
+        label={t('Model Status: groups')}
+        value={props.groupCount}
+        barClassName='bg-primary'
+      />
       <SummaryCard
         label={t('Model Status: healthy models')}
         value={props.healthyCount}
         valueClassName='text-emerald-600 dark:text-emerald-400'
+        barClassName='bg-emerald-500'
       />
       <SummaryCard
         label={t('Model Status: problem models')}
@@ -70,11 +84,15 @@ export function SummaryCards(props: SummaryCardsProps) {
         valueClassName={
           props.problemCount > 0 ? 'text-destructive' : undefined
         }
+        barClassName={
+          props.problemCount > 0 ? 'bg-destructive' : 'bg-muted-foreground/30'
+        }
       />
       <SummaryCard
         label={t('Model Status: no record models')}
         value={props.noRecordCount}
         valueClassName='text-muted-foreground'
+        barClassName='bg-muted-foreground/30'
       />
     </div>
   )

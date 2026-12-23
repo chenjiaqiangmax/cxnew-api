@@ -16,12 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ChevronDown } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
 
 import { GroupStatusSection } from './group-status-section'
 import { UNASSIGNED_VENDOR } from '../constants'
@@ -50,14 +47,13 @@ function summarizeVendor(vendor: ModelStatusVendor) {
 
 /**
  * 一个供应商一张卡片：卡片头部是供应商汇总，卡片内按分组区块依次展示模型状态。
+ * 供应商层始终展开，折叠只发生在分组层（见 GroupStatusSection）。
  *
  * 带 `@container/vendor`，分组区块的状态表通过容器查询按卡片宽度隐藏次要列，
  * 这样同一个卡片在两列网格和单列窄屏下都不必改结构。
  */
 export function VendorStatusCard(props: { vendor: ModelStatusVendor }) {
   const { t } = useTranslation()
-  // 供应商多时整页会很长，默认展开、允许手动折叠。
-  const [expanded, setExpanded] = useState(true)
   const summary = summarizeVendor(props.vendor)
   const vendorLabel =
     props.vendor.vendor === UNASSIGNED_VENDOR
@@ -65,30 +61,16 @@ export function VendorStatusCard(props: { vendor: ModelStatusVendor }) {
       : props.vendor.vendor
 
   return (
-    <Card className='@container/vendor mb-3 gap-0 overflow-hidden py-0 break-inside-avoid'>
-      <CardHeader className='bg-muted/40 border-b px-3 py-2'>
-        <CardTitle className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
-          <button
-            type='button'
-            onClick={() => setExpanded((value) => !value)}
-            aria-expanded={expanded}
-            className='flex items-center gap-1.5 font-semibold hover:opacity-80'
-          >
-            <ChevronDown
-              className={cn(
-                'size-3.5 transition-transform',
-                !expanded && '-rotate-90'
-              )}
-              aria-hidden='true'
-            />
-            {vendorLabel}
-          </button>
-          <span className='text-muted-foreground text-xs font-normal'>
+    <Card className='@container/vendor mb-2 gap-0 overflow-hidden py-0 break-inside-avoid'>
+      <CardHeader className='bg-muted/40 border-b px-2 py-1'>
+        <CardTitle className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs'>
+          <span className='font-semibold'>{vendorLabel}</span>
+          <span className='text-muted-foreground text-[11px] font-normal'>
             {t('Model Status: group count', {
               count: props.vendor.groups.length,
             })}
           </span>
-          <span className='text-xs font-normal'>
+          <span className='text-[11px] font-normal'>
             <span className='text-emerald-600 dark:text-emerald-400'>
               {t('Model Status: healthy count', { count: summary.healthy })}
             </span>
@@ -109,15 +91,13 @@ export function VendorStatusCard(props: { vendor: ModelStatusVendor }) {
           </span>
         </CardTitle>
       </CardHeader>
-      {expanded ? (
-        <CardContent className='p-0'>
-          <div className='divide-y'>
-            {props.vendor.groups.map((group) => (
-              <GroupStatusSection key={group.group} group={group} />
-            ))}
-          </div>
-        </CardContent>
-      ) : null}
+      <CardContent className='p-0'>
+        <div className='divide-y'>
+          {props.vendor.groups.map((group) => (
+            <GroupStatusSection key={group.group} group={group} />
+          ))}
+        </div>
+      </CardContent>
     </Card>
   )
 }

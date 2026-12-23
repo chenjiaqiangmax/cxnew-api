@@ -223,7 +223,7 @@ export function ModelStatus() {
       // 供应商卡片按列瀑布流排布（窄屏单列，xl 起两列）：每张卡片按自身内容
       // 高度顺次落入列中，不会被同一行的最高卡片拉出空白、把后续分组挤到下面。
       // 两列从 xl（1280）开始：lg 宽度下两列只有约 377px，模型表会横向溢出。
-      <div className='gap-x-3 xl:columns-2'>
+      <div className='gap-x-2 xl:columns-2'>
         {visibleVendors.map((vendor) => (
           <VendorStatusCard key={vendor.vendor} vendor={vendor} />
         ))}
@@ -256,17 +256,17 @@ export function ModelStatus() {
         />
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <div className='flex min-h-0 flex-col gap-3 pb-4'>
-          <Alert variant='default' className='px-3 py-2'>
-            <Info className='size-4' aria-hidden='true' />
-            <AlertDescription className='text-xs'>
+        <div className='flex min-h-0 flex-col gap-2 pb-3'>
+          <Alert variant='default' className='px-2.5 py-1.5'>
+            <Info className='size-3.5' aria-hidden='true' />
+            <AlertDescription className='text-[11px] leading-relaxed'>
               {t('Model Status: read only hint')}
             </AlertDescription>
           </Alert>
 
           {query.isError && data ? (
-            <Alert variant='destructive' className='px-3 py-2'>
-              <AlertDescription className='text-xs'>
+            <Alert variant='destructive' className='px-2.5 py-1.5'>
+              <AlertDescription className='text-[11px] leading-relaxed'>
                 {t('Model Status: refresh failed', {
                   message: query.error?.message ?? '',
                 })}
