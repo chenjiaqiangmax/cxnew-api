@@ -19,30 +19,27 @@ For commercial licensing, please contact support@quantumnous.com
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 
-import { GroupStatusSection } from './group-status-section'
 import { UNASSIGNED_VENDOR } from '../constants'
 import { classifyModelStatus } from '../lib/status'
 import type { ModelStatusVendor } from '../types'
+import { GroupStatusSection } from './group-status-section'
 
 /** 供应商层级的汇总，口径与分组、模型完全一致，避免三处数字互相矛盾。 */
 function summarizeVendor(vendor: ModelStatusVendor) {
   let healthy = 0
   let problem = 0
   let noRecord = 0
-  let models = 0
-  let lastTs = 0
   for (const group of vendor.groups) {
     for (const model of group.models) {
-      models += 1
       const kind = classifyModelStatus(model)
       if (kind === 'healthy') healthy += 1
       else if (kind === 'degraded' || kind === 'unavailable') problem += 1
       else noRecord += 1
-      if (model.last_bucket_ts > lastTs) lastTs = model.last_bucket_ts
     }
   }
-  return { healthy, problem, noRecord, models, lastTs }
+  return { healthy, problem, noRecord }
 }
 
 /**
@@ -60,38 +57,73 @@ export function VendorStatusCard(props: { vendor: ModelStatusVendor }) {
       ? t('Model Status: unassigned vendor')
       : props.vendor.vendor
 
+  // 这是各状态的模型数量占比，不是按时间绘制的可用率曲线。
+  const segments = [
+    {
+      count: summary.healthy,
+      color: 'bg-success',
+      label: t('Model Status: healthy count', { count: summary.healthy }),
+    },
+    {
+      count: summary.problem,
+      color: 'bg-destructive',
+      label: t('Model Status: problem count', { count: summary.problem }),
+    },
+    {
+      count: summary.noRecord,
+      color: 'bg-muted-foreground/50',
+      label: t('Model Status: no record count', { count: summary.noRecord }),
+    },
+  ].filter((segment) => segment.count > 0)
+
   return (
-    <Card className='@container/vendor mb-2 gap-0 overflow-hidden py-0 break-inside-avoid'>
-      <CardHeader className='bg-muted/40 border-b px-2 py-1'>
-        <CardTitle className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs'>
-          <span className='font-semibold'>{vendorLabel}</span>
-          <span className='text-muted-foreground text-[11px] font-normal'>
-            {t('Model Status: group count', {
-              count: props.vendor.groups.length,
-            })}
-          </span>
-          <span className='text-[11px] font-normal'>
-            <span className='text-emerald-600 dark:text-emerald-400'>
-              {t('Model Status: healthy count', { count: summary.healthy })}
+    <Card className='@container/vendor mb-2 break-inside-avoid gap-0 overflow-hidden rounded-lg py-0 shadow-xs'>
+      <CardHeader className='bg-muted/45 rounded-none px-3 py-2'>
+        <CardTitle className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5'>
+          <div className='flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1'>
+            <h3 className='text-sm font-semibold wrap-anywhere'>
+              {vendorLabel}
+            </h3>
+            <span className='text-muted-foreground text-xs font-normal tabular-nums'>
+              {t('Model Status: group count', {
+                count: props.vendor.groups.length,
+              })}
             </span>
-            {' · '}
-            <span
-              className={
-                summary.problem > 0
-                  ? 'text-destructive'
-                  : 'text-muted-foreground'
-              }
-            >
-              {t('Model Status: problem count', { count: summary.problem })}
-            </span>
-            {' · '}
-            <span className='text-muted-foreground'>
-              {t('Model Status: no record count', { count: summary.noRecord })}
-            </span>
-          </span>
+          </div>
+          {segments.length > 0 ? (
+            <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs font-medium tabular-nums'>
+              <span
+                aria-hidden='true'
+                className='hidden h-1.5 w-16 shrink-0 gap-px overflow-hidden rounded-full @min-[450px]/vendor:flex'
+              >
+                {segments.map((segment) => (
+                  <span
+                    key={segment.color}
+                    className={segment.color}
+                    style={{ flex: segment.count }}
+                  />
+                ))}
+              </span>
+              {segments.map((segment) => (
+                <span
+                  key={segment.color}
+                  className='inline-flex items-center gap-1'
+                >
+                  <span
+                    aria-hidden='true'
+                    className={cn(
+                      'size-1.5 shrink-0 rounded-full',
+                      segment.color
+                    )}
+                  />
+                  {segment.label}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </CardTitle>
       </CardHeader>
-      <CardContent className='p-0'>
+      <CardContent className='border-t p-0'>
         <div className='divide-y'>
           {props.vendor.groups.map((group) => (
             <GroupStatusSection key={group.group} group={group} />

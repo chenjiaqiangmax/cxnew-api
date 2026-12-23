@@ -16,9 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  Layers3,
+  type LucideIcon,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent } from '@/components/ui/card'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type SummaryCardsProps = {
@@ -28,71 +36,73 @@ type SummaryCardsProps = {
   noRecordCount: number
 }
 
+/** 数值和标签保持同一行，颜色和图标只辅助区分状态。 */
 function SummaryCard(props: {
   label: string
   value: number
-  valueClassName?: string
-  barClassName: string
+  icon: LucideIcon
+  tone: string
+  alert?: boolean
 }) {
+  const Icon = props.icon
   return (
-    <Card className='relative overflow-hidden py-1.5'>
-      {/* 左侧色条：按可用/异常等语义区分，比堆字更容易一眼扫到。 */}
-      <span
-        aria-hidden='true'
-        className={cn(
-          'absolute inset-y-0 left-0 w-0.5',
-          props.barClassName
-        )}
-      />
-      <CardContent className='px-3'>
-        <p className='text-muted-foreground text-[11px] font-medium'>
+    <Card
+      className={cn(
+        'min-w-0 rounded-none py-1.5 ring-0',
+        props.alert && 'bg-linear-to-l from-destructive/8 to-card'
+      )}
+    >
+      <CardContent className='flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 sm:px-3'>
+        <Icon
+          aria-hidden='true'
+          className={cn('size-4 shrink-0', props.tone)}
+        />
+        <span className='text-muted-foreground min-w-0 flex-1 text-xs font-medium wrap-anywhere'>
           {props.label}
-        </p>
-        <p
+        </span>
+        <strong
           className={cn(
-            'mt-0.5 text-xl leading-none font-semibold tabular-nums',
-            props.valueClassName
+            'ml-auto text-xl leading-6 font-semibold tabular-nums wrap-anywhere',
+            props.alert && 'text-destructive'
           )}
         >
-          {props.value}
-        </p>
+          {formatNumber(props.value)}
+        </strong>
       </CardContent>
     </Card>
   )
 }
 
-/** 页面顶部的四个聚合数字：分组数、可用模型、异常模型、无记录模型。 */
+/** 细分隔线把四个指标连为一个整体，手机上只占两行。 */
 export function SummaryCards(props: SummaryCardsProps) {
   const { t } = useTranslation()
-
+  const hasProblems = props.problemCount > 0
   return (
-    <div className='grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4'>
+    <div className='bg-border ring-foreground/10 grid grid-cols-2 gap-px overflow-hidden rounded-lg shadow-xs ring-1 lg:grid-cols-4'>
       <SummaryCard
         label={t('Model Status: groups')}
         value={props.groupCount}
-        barClassName='bg-primary'
+        icon={Layers3}
+        tone='text-primary'
       />
       <SummaryCard
         label={t('Model Status: healthy models')}
         value={props.healthyCount}
-        valueClassName='text-emerald-600 dark:text-emerald-400'
-        barClassName='bg-emerald-500'
+        icon={CircleCheck}
+        tone='text-success'
       />
       <SummaryCard
         label={t('Model Status: problem models')}
         value={props.problemCount}
-        valueClassName={
-          props.problemCount > 0 ? 'text-destructive' : undefined
-        }
-        barClassName={
-          props.problemCount > 0 ? 'bg-destructive' : 'bg-muted-foreground/30'
-        }
+        icon={CircleAlert}
+        tone={hasProblems ? 'text-destructive' : 'text-muted-foreground'}
+        alert={hasProblems}
       />
       <SummaryCard
         label={t('Model Status: no record models')}
         value={props.noRecordCount}
-        valueClassName='text-muted-foreground'
-        barClassName='bg-muted-foreground/30'
+        icon={CircleDashed}
+        tone='text-muted-foreground'
       />
     </div>
   )

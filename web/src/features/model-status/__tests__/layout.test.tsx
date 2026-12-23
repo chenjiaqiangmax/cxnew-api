@@ -88,9 +88,9 @@ function renderPage() {
 
 /** 找出所有「供应商卡片」：带 @container/vendor 标记的那层 Card。 */
 function vendorCards(container: HTMLElement): HTMLElement[] {
-  return [...container.querySelectorAll<HTMLElement>('[data-slot=card]')].filter(
-    (card) => card.className.includes('@container/vendor')
-  )
+  return [
+    ...container.querySelectorAll<HTMLElement>('[data-slot=card]'),
+  ].filter((card) => card.className.includes('@container/vendor'))
 }
 
 /** 按供应商名取它那张卡片；找不到直接抛错，让断言失败信息明确。 */
@@ -205,7 +205,9 @@ describe('model status page layout', () => {
     // 测试环境的 i18n 没有加载翻译，表头文本就是原始 key。
     expect(headerClass('Model Status: first token')).toContain('hidden')
     expect(headerClass('Model Status: avg latency')).toContain('hidden')
-    expect(headerClass('Model Status: last check short')).not.toContain('hidden')
+    expect(headerClass('Model Status: last check short')).not.toContain(
+      'hidden'
+    )
   })
 
   it('shows the vendor summary in the card header', async () => {
@@ -245,18 +247,44 @@ describe('model status page layout', () => {
     expect(table?.className).toContain('[&_td]:text-[11px]!')
   })
 
-  it('keeps the summary cards on one compact row with a semantic color bar', async () => {
-    const { container } = renderPage()
+  it('shows all four counts including zero and follows the visible models', async () => {
+    const { container, getByRole } = renderPage()
     await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
+    const totals = () =>
+      [...container.querySelectorAll('[data-slot=card]')]
+        .filter((card) => !card.className.includes('@container/vendor'))
+        .map((card) => card.textContent)
+    expect(totals()).toEqual([
+      'Model Status: groups2',
+      'Model Status: healthy models1',
+      'Model Status: problem models0',
+      'Model Status: no record models1',
+    ])
+    const search = getByRole('textbox', {
+      name: 'Model Status: search placeholder',
+    })
+    fireEvent.change(search, { target: { value: 'ACME' } })
+    expect(totals()).toEqual([
+      'Model Status: groups1',
+      'Model Status: healthy models1',
+      'Model Status: problem models0',
+      'Model Status: no record models0',
+    ])
+    fireEvent.change(search, { target: { value: 'missing-model' } })
+    expect(vendorCards(container)).toHaveLength(0)
+    fireEvent.click(
+      getByRole('button', { name: 'Model Status: clear filters' })
+    )
+    expect(vendorCards(container)).toHaveLength(2)
+    expect(totals()[0]).toBe('Model Status: groups2')
+  })
 
-    const cards = [...container.querySelectorAll<HTMLElement>('[data-slot=card]')]
-      .filter((card) => !card.className.includes('@container/vendor'))
-    expect(cards).toHaveLength(4)
-    for (const card of cards) {
-      // 图标色条是绝对定位的装饰，不应占据可读文本空间。
-      const bar = card.querySelector('span[aria-hidden="true"]')
-      expect(bar?.className).toContain('absolute')
-      expect(card.className).toContain('py-1.5')
-    }
+  it('keeps totals in a compact two-by-two grid on phones and one row on desktop', async () => {
+    const { findByText } = renderPage()
+    const metric = (await findByText('Model Status: groups')).closest(
+      '[data-slot=card]'
+    )
+    expect(metric?.parentElement).toHaveClass('grid-cols-2', 'lg:grid-cols-4')
+    expect(metric).toHaveClass('py-1.5')
   })
 })

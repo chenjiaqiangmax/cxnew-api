@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import dayjs from '@/lib/dayjs'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,9 +25,16 @@ import {
   staticDataTableClassNames as tableStyles,
 } from '@/components/data-table'
 import { StatusBadge } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
+import dayjs from '@/lib/dayjs'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { classifyModelStatus, modelStatusLabelKey, type ModelStatusKind } from '../lib/status'
+import {
+  classifyModelStatus,
+  modelStatusLabelKey,
+  type ModelStatusKind,
+} from '../lib/status'
 import type { ModelStatusGroup, ModelStatusModel } from '../types'
 
 /** 小时桶起点 → 「MM-DD HH:00」。精度只到小时，不假装是精确时刻。 */
@@ -64,45 +70,27 @@ const STATUS_VARIANT: Record<
 function summarizeGroup(models: ModelStatusModel[]) {
   let healthy = 0
   let problem = 0
-  let noRecord = 0
+  let insufficient = 0
   let lastTs = 0
   for (const model of models) {
     const kind = classifyModelStatus(model)
     if (kind === 'healthy') healthy += 1
     else if (kind === 'degraded' || kind === 'unavailable') problem += 1
-    else noRecord += 1
+    else if (kind === 'insufficient') insufficient += 1
     if (model.last_bucket_ts > lastTs) lastTs = model.last_bucket_ts
   }
-  return { healthy, problem, noRecord, lastTs }
+  return { healthy, problem, insufficient, lastTs }
 }
 
-/**
- * 供应商卡片里的一个分组区块：可折叠的分组标题行 + 展开后的模型状态表。
- *
- * 不再单独包 Card——卡片只作为供应商的最外层容器，嵌套卡片会把层级压扁。
- * 首字/平均耗时两列用容器查询按卡片实际宽度隐藏，避免两列布局时把表格挤爆；
- * 「最近检测」是需求要求展示的列，任何宽度下都保留。
- *
- * 阈值 560px 来自实测：单元格用 px-1 紧凑内边距后，七列全展开约需 540px 内容宽度。
- * 1440 视口两列时卡片宽约 585px（内容区 559px）刚好放得下；1280 视口两列时卡片
- * 只有约 505px，放不下会横向溢出，所以窄于 560px 时先收起这两列。
- */
-
-/** 分组层级的整体状态：只要有一个异常就算异常，全好算正常，其余算波动。 */
+/** 分组仅汇总观测结果，个别模型异常不能推出整组不可用。 */
 function groupStatusKind(
   summary: ReturnType<typeof summarizeGroup>,
   total: number
 ): ModelStatusKind {
-  if (summary.healthy + summary.problem === 0) {
-    return 'unknown'
-  }
-  if (summary.problem > 0) {
-    return 'unavailable'
-  }
-  if (summary.healthy === total) {
-    return 'healthy'
-  }
-  return 'degraded'
+  if (summary.problem > 0) return 'unavailable'
+  if (summary.insufficient > 0) return 'insufficient'
+  if (summary.healthy === 0 || summary.healthy < total) return 'unknown'
+  return 'healthy'
 }
 
 /**
@@ -113,63 +101,65 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
   const { t } = useTranslation()
   const summary = summarizeGroup(props.group.models)
   const kind = groupStatusKind(summary, props.group.models.length)
-  // 默认折叠：一个供应商下常有多个分组、每组又有多个模型，全展开会把整页拉得很长。
-  // 折叠时只保留这行汇总（分组名、状态、模型数、可用/异常/无记录、最近检测），信息不丢。
+  const missing =
+    props.group.models.length -
+    summary.healthy -
+    summary.problem -
+    summary.insufficient
+  let label = t(modelStatusLabelKey(kind))
+  if (summary.problem > 0) {
+    label = t('Model Status: problem count', { count: summary.problem })
+  } else if (missing > 0 && summary.healthy > 0 && !summary.insufficient) {
+    label = t('Model Status: no record count', { count: missing })
+  }
   const [expanded, setExpanded] = useState(false)
 
   return (
     <section className='flex flex-col'>
-      <button
+      <Button
+        variant='ghost'
         type='button'
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
         className={cn(
           // 左侧强调条始终占位（透明），展开时才着色，避免切换时横向跳动。
-          'focus-visible:ring-ring/50 flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 border-l-2 px-2 py-1 text-left text-[11px] transition-colors focus-visible:ring-2 focus-visible:outline-none',
+          'h-auto min-h-11 w-full flex-wrap justify-start gap-x-2 gap-y-1 rounded-none border-0 border-l-2 px-2.5 py-1.5 text-left text-xs whitespace-normal transition-colors duration-150 focus-visible:ring-inset motion-reduce:transition-none sm:min-h-9',
           expanded
-            ? 'border-primary bg-muted/60'
+            ? 'border-primary bg-primary/5 aria-expanded:bg-primary/5'
             : 'hover:bg-muted/40 border-transparent'
         )}
       >
         <ChevronRight
           className={cn(
-            'text-muted-foreground size-3 shrink-0 transition-transform',
+            'text-muted-foreground size-3.5 shrink-0 motion-safe:transition-transform',
             expanded && 'rotate-90'
           )}
           aria-hidden='true'
         />
-        <span className='font-semibold'>{props.group.group}</span>
+        <span className='min-w-0 font-semibold wrap-anywhere @min-[450px]/vendor:min-w-20'>
+          {props.group.group}
+        </span>
         <StatusBadge
-          label={t(modelStatusLabelKey(kind))}
+          label={label}
           variant={STATUS_VARIANT[kind]}
+          showDot
           copyable={false}
+          className={cn(
+            'text-foreground text-xs',
+            summary.problem > 0 ? 'bg-destructive/10' : 'bg-muted'
+          )}
         />
         <span className='text-muted-foreground'>
           {t('Model Status: count', { count: props.group.models.length })}
         </span>
-        <span>
-          <span className='text-emerald-600 dark:text-emerald-400'>
-            {t('Model Status: healthy count', { count: summary.healthy })}
-          </span>
-          {' · '}
-          <span
-            className={
-              summary.problem > 0 ? 'text-destructive' : 'text-muted-foreground'
-            }
-          >
-            {t('Model Status: problem count', { count: summary.problem })}
-          </span>
-          {' · '}
-          <span className='text-muted-foreground'>
-            {t('Model Status: no record count', { count: summary.noRecord })}
-          </span>
-        </span>
-        <span className='text-muted-foreground ml-auto tabular-nums'>
+        <span className='text-muted-foreground ml-auto text-[11px] font-normal tabular-nums'>
           {summary.lastTs > 0
-            ? t('Model Status: last check', { time: formatBucket(summary.lastTs) })
+            ? t('Model Status: last check', {
+                time: formatBucket(summary.lastTs),
+              })
             : t('Model Status: never checked')}
         </span>
-      </button>
+      </Button>
       {expanded ? (
         <div className='px-2 pt-0.5 pb-1.5'>
           {props.group.models.length === 0 ? (
@@ -179,97 +169,120 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
               {t('Model Status: empty group')}
             </p>
           ) : (
-        <StaticDataTable
-          data={props.group.models}
-          getRowKey={(model) => model.model}
-          // 共享 TableBody 默认 [&>tr]:h-15（60px）、Table 默认 [&_td]:text-sm，
-          // 这里按密度要求覆盖成本页的紧凑行高与小字号；字号用 ! 是因为
-          // 两者特异性相同，只能靠 important 稳定压过共享样式。
-          tableClassName='[&_tbody>tr]:h-auto [&_th]:h-auto [&_th]:px-1 [&_th]:py-1 [&_th]:text-[10px]! [&_td]:px-1 [&_td]:py-1 [&_td]:text-[11px]!'
-          headerRowClassName={tableStyles.compactHeaderRow}
-          columns={[
-            {
-              id: 'model',
-              header: t('Model Status: model'),
-              className: tableStyles.compactHeaderCell,
-              cellClassName: cn('break-all font-mono text-[11px]', tableStyles.compactCell),
-              cell: (model) => model.model,
-            },
-            {
-              id: 'status',
-              header: t('Model Status: status'),
-              className: tableStyles.compactHeaderCell,
-              cellClassName: tableStyles.compactCell,
-              cell: (model) => {
-                const kind = classifyModelStatus(model)
-                return (
-                  <StatusBadge
-                    label={t(modelStatusLabelKey(kind))}
-                    variant={STATUS_VARIANT[kind]}
-                    copyable={false}
-                  />
-                )
-              },
-            },
-            {
-              id: 'successRate',
-              header: t('Model Status: success rate'),
-              className: cn(tableStyles.compactHeaderCell, 'w-14'),
-              cellClassName: cn('tabular-nums', tableStyles.compactCell),
-              cell: (model) =>
-                model.request_count > 0
-                  ? `${model.success_rate.toFixed(1)}%`
-                  : '—',
-            },
-            {
-              id: 'ttft',
-              header: t('Model Status: first token'),
-              className: cn(
-                tableStyles.compactHeaderCell,
-                'hidden @min-[560px]/vendor:table-cell'
-              ),
-              cellClassName: cn(
-                'hidden tabular-nums @min-[560px]/vendor:table-cell',
-                tableStyles.compactCell
-              ),
-              cell: (model) => formatDuration(model.avg_ttft_ms),
-            },
-            {
-              id: 'latency',
-              header: t('Model Status: avg latency'),
-              className: cn(
-                tableStyles.compactHeaderCell,
-                'hidden @min-[560px]/vendor:table-cell'
-              ),
-              cellClassName: cn(
-                'hidden tabular-nums @min-[560px]/vendor:table-cell',
-                tableStyles.compactCell
-              ),
-              cell: (model) => formatDuration(model.avg_latency_ms),
-            },
-            {
-              id: 'requests',
-              header: t('Model Status: requests'),
-              className: cn(tableStyles.compactHeaderCell, 'w-12'),
-              cellClassName: cn('tabular-nums', tableStyles.compactCell),
-              cell: (model) => model.request_count,
-            },
-            {
-              id: 'lastCheck',
-              header: t('Model Status: last check short'),
-              className: tableStyles.compactHeaderCell,
-              cellClassName: cn('tabular-nums', tableStyles.compactCell),
-              cell: (model) =>
-                model.last_bucket_ts > 0 ? (
-                  formatBucket(model.last_bucket_ts)
-                ) : (
-                  <span className='text-muted-foreground'>
-                    {t('Model Status: no record')}
-                  </span>
-                ),
-            },
-          ]}
-        />
+            <StaticDataTable
+              data={props.group.models}
+              getRowKey={(model) => model.model}
+              // 共享 TableBody 默认 [&>tr]:h-15（60px）、Table 默认 [&_td]:text-sm，
+              // 这里按密度要求覆盖成本页的紧凑行高与小字号；字号用 ! 是因为
+              // 两者特异性相同，只能靠 important 稳定压过共享样式。
+              tableClassName='[&_tbody>tr]:h-auto [&_th]:h-auto [&_th]:px-1 [&_th]:py-1 [&_th]:text-[10px]! [&_td]:px-1 [&_td]:py-1 [&_td]:text-[11px]!'
+              className={tableStyles.embeddedContainer}
+              headerRowClassName={tableStyles.mutedHeaderRow}
+              columns={[
+                {
+                  id: 'model',
+                  header: t('Model Status: model'),
+                  className: tableStyles.compactHeaderCell,
+                  cellClassName: cn(
+                    'max-w-0 font-mono text-[11px]',
+                    tableStyles.compactCell
+                  ),
+                  cell: (model) => (
+                    <span className='block wrap-anywhere whitespace-normal'>
+                      <span>{model.model}</span>
+                    </span>
+                  ),
+                },
+                {
+                  id: 'status',
+                  header: t('Model Status: status'),
+                  className: cn(tableStyles.compactHeaderCell, 'w-16'),
+                  cellClassName: tableStyles.compactCell,
+                  cell: (model) => {
+                    const kind = classifyModelStatus(model)
+                    return (
+                      <StatusBadge
+                        label={t(modelStatusLabelKey(kind))}
+                        variant={STATUS_VARIANT[kind]}
+                        showDot
+                        className={cn(
+                          'text-foreground',
+                          kind === 'degraded' && 'bg-warning/15',
+                          kind === 'unavailable' && 'bg-destructive/10'
+                        )}
+                        copyable={false}
+                      />
+                    )
+                  },
+                },
+                {
+                  id: 'successRate',
+                  header: t('Model Status: success rate'),
+                  className: cn(tableStyles.compactHeaderCellRight, 'w-14'),
+                  cellClassName: cn(
+                    'text-right tabular-nums',
+                    tableStyles.compactCell
+                  ),
+                  cell: (model) =>
+                    model.request_count > 0
+                      ? `${model.success_rate.toFixed(1)}%`
+                      : '—',
+                },
+                {
+                  id: 'ttft',
+                  header: t('Model Status: first token'),
+                  className: cn(
+                    tableStyles.compactHeaderCellRight,
+                    'hidden w-16 @min-[560px]/vendor:table-cell'
+                  ),
+                  cellClassName: cn(
+                    'hidden text-right tabular-nums @min-[560px]/vendor:table-cell',
+                    tableStyles.compactCell
+                  ),
+                  cell: (model) => formatDuration(model.avg_ttft_ms),
+                },
+                {
+                  id: 'latency',
+                  header: t('Model Status: avg latency'),
+                  className: cn(
+                    tableStyles.compactHeaderCellRight,
+                    'hidden w-16 @min-[560px]/vendor:table-cell'
+                  ),
+                  cellClassName: cn(
+                    'hidden text-right tabular-nums @min-[560px]/vendor:table-cell',
+                    tableStyles.compactCell
+                  ),
+                  cell: (model) => formatDuration(model.avg_latency_ms),
+                },
+                {
+                  id: 'requests',
+                  header: t('Model Status: requests'),
+                  className: cn(tableStyles.compactHeaderCellRight, 'w-12'),
+                  cellClassName: cn(
+                    'text-right tabular-nums',
+                    tableStyles.compactCell
+                  ),
+                  cell: (model) => formatNumber(model.request_count),
+                },
+                {
+                  id: 'lastCheck',
+                  header: t('Model Status: last check short'),
+                  className: cn(tableStyles.compactHeaderCellRight, 'w-20'),
+                  cellClassName: cn(
+                    'text-right tabular-nums',
+                    tableStyles.compactCell
+                  ),
+                  cell: (model) =>
+                    model.last_bucket_ts > 0 ? (
+                      formatBucket(model.last_bucket_ts)
+                    ) : (
+                      <span className='text-muted-foreground'>
+                        {t('Model Status: no record')}
+                      </span>
+                    ),
+                },
+              ]}
+            />
           )}
         </div>
       ) : null}

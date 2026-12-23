@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -48,21 +49,25 @@ type ToolbarProps = {
   onWindowChange: (hours: number) => void
   autoRefreshMs: number
   onAutoRefreshChange: (ms: number) => void
+}
+
+type RefreshProps = {
   refreshing: boolean
   onRefresh: () => void
-  /** 上次成功拉取的时间戳（秒），0 表示还没成功过。 */
+  /** 上次成功拉取的时间戳（毫秒），0 表示还没成功过。 */
   updatedAt: number
   updatedAtText: string
 }
 
+/** 筛选区随内容滚动，窄屏时只固定标题和刷新操作。 */
 export function ModelStatusToolbar(props: ToolbarProps) {
   const { t } = useTranslation()
 
   return (
-    <div className='flex flex-wrap items-center gap-2'>
-      <div className='relative'>
+    <div className='grid min-w-0 grid-cols-2 items-center gap-2 @min-[660px]/status:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_11rem]'>
+      <div className='relative min-w-0'>
         <Search
-          className='text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2'
+          className='text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2'
           aria-hidden='true'
         />
         <Input
@@ -70,7 +75,7 @@ export function ModelStatusToolbar(props: ToolbarProps) {
           onChange={(event) => props.onSearchChange(event.target.value)}
           placeholder={t('Model Status: search placeholder')}
           aria-label={t('Model Status: search placeholder')}
-          className='h-8 w-44 pl-7 text-xs sm:w-56'
+          className='h-9 w-full min-w-0 pl-8 text-sm sm:h-8 sm:text-xs'
         />
       </div>
 
@@ -79,11 +84,11 @@ export function ModelStatusToolbar(props: ToolbarProps) {
         onValueChange={(value) => props.onGroupChange(value as string)}
       >
         <SelectTrigger
-          className='h-8 w-36 text-xs'
+          className='w-full min-w-0 text-xs max-sm:data-[size=default]:h-9'
           aria-label={t('Model Status: filter by group')}
         >
           {/* Base UI 的 SelectValue 不自动取选项文本，必须显式给出，否则显示原始 value。 */}
-          <SelectValue>
+          <SelectValue className='min-w-0 truncate'>
             {props.groupValue === ALL_GROUPS_VALUE
               ? t('Model Status: all groups')
               : (props.groupOptions.find(
@@ -92,12 +97,16 @@ export function ModelStatusToolbar(props: ToolbarProps) {
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL_GROUPS_VALUE}>{t('Model Status: all groups')}</SelectItem>
-          {props.groupOptions.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
+          <SelectGroup>
+            <SelectItem value={ALL_GROUPS_VALUE}>
+              {t('Model Status: all groups')}
             </SelectItem>
-          ))}
+            {props.groupOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
 
@@ -105,15 +114,22 @@ export function ModelStatusToolbar(props: ToolbarProps) {
         value={String(props.windowHours)}
         onValueChange={(value) => props.onWindowChange(Number(value))}
       >
-        <SelectTrigger className='h-8 w-36 text-xs' aria-label={t('Model Status: time window')}>
-          <SelectValue>{t(windowLabelKey(props.windowHours))}</SelectValue>
+        <SelectTrigger
+          className='w-full min-w-0 text-xs max-sm:data-[size=default]:h-9'
+          aria-label={t('Model Status: time window')}
+        >
+          <SelectValue className='min-w-0 truncate'>
+            {t(windowLabelKey(props.windowHours))}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {WINDOW_OPTIONS.map((option) => (
-            <SelectItem key={option.hours} value={String(option.hours)}>
-              {t(option.labelKey)}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            {WINDOW_OPTIONS.map((option) => (
+              <SelectItem key={option.hours} value={String(option.hours)}>
+                {t(option.labelKey)}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
 
@@ -122,25 +138,37 @@ export function ModelStatusToolbar(props: ToolbarProps) {
         onValueChange={(value) => props.onAutoRefreshChange(Number(value))}
       >
         <SelectTrigger
-          className='h-8 w-36 text-xs'
+          className='w-full min-w-0 text-xs max-sm:data-[size=default]:h-9'
           aria-label={t('Model Status: auto refresh')}
         >
-          <SelectValue>
+          <SelectValue className='min-w-0 truncate'>
             {t('Model Status: auto refresh label', {
               label: t(autoRefreshLabelKey(props.autoRefreshMs)),
             })}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {AUTO_REFRESH_OPTIONS.map((option) => (
-            <SelectItem key={option.ms} value={String(option.ms)}>
-              {t('Model Status: auto refresh label', { label: t(option.labelKey) })}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            {AUTO_REFRESH_OPTIONS.map((option) => (
+              <SelectItem key={option.ms} value={String(option.ms)}>
+                {t('Model Status: auto refresh label', {
+                  label: t(option.labelKey),
+                })}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
+    </div>
+  )
+}
 
-      <span className='text-muted-foreground text-xs tabular-nums'>
+/** 保持刷新按钮占位，避免请求期间标题或更新时间跳动。 */
+export function RefreshControls(props: RefreshProps) {
+  const { t } = useTranslation()
+  return (
+    <div className='flex flex-wrap items-center justify-end gap-2'>
+      <span className='text-muted-foreground text-xs tabular-nums max-[360px]:max-w-16'>
         {props.updatedAt > 0
           ? t('Model Status: updated at', { time: props.updatedAtText })
           : t('Model Status: not loaded')}
@@ -150,7 +178,7 @@ export function ModelStatusToolbar(props: ToolbarProps) {
         type='button'
         variant='outline'
         size='sm'
-        className='h-8 gap-1.5 text-xs'
+        className='h-8 min-w-24 gap-1.5 text-xs'
         // 请求进行中时禁用，避免重复刷新；同时给用户明确的「正在刷新」反馈，
         // 不然按下去看起来毫无反应。
         disabled={props.refreshing}
@@ -158,10 +186,13 @@ export function ModelStatusToolbar(props: ToolbarProps) {
         onClick={props.onRefresh}
       >
         <RefreshCw
-          className={cn('size-3.5', props.refreshing && 'animate-spin')}
+          data-icon='inline-start'
+          className={cn(props.refreshing && 'motion-safe:animate-spin')}
           aria-hidden='true'
         />
-        {props.refreshing ? t('Model Status: refreshing') : t('Model Status: refresh')}
+        {props.refreshing
+          ? t('Model Status: refreshing')
+          : t('Model Status: refresh')}
       </Button>
     </div>
   )

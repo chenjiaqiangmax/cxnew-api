@@ -30,9 +30,12 @@ import { Button } from '@/components/ui/button'
 import { formatTimeStr } from '@/lib/format'
 
 import { getModelStatus } from './api'
-import { VendorStatusCard } from './components/vendor-status-card'
-import { ModelStatusToolbar } from './components/model-status-toolbar'
+import {
+  ModelStatusToolbar,
+  RefreshControls,
+} from './components/model-status-toolbar'
 import { SummaryCards } from './components/summary-cards'
+import { VendorStatusCard } from './components/vendor-status-card'
 import {
   ALL_GROUPS_VALUE,
   DEFAULT_AUTO_REFRESH_MS,
@@ -132,33 +135,29 @@ export function ModelStatus() {
     [data, groupValue, search]
   )
 
+  // 汇总与下方分组共享筛选结果，同名模型在不同组分别计数。
   const summary = useMemo(() => {
-    if (!data) {
-      return { groups: 0, healthy: 0, problem: 0, noRecord: 0 }
-    }
-    let healthy = 0
-    let problem = 0
-    let noRecord = 0
-    for (const vendor of data.vendors) {
+    let groupCount = 0
+    let healthyCount = 0
+    let problemCount = 0
+    let noRecordCount = 0
+    for (const vendor of visibleVendors) {
+      groupCount += vendor.groups.length
       for (const group of vendor.groups) {
         for (const model of group.models) {
           const kind = classifyModelStatus(model)
-          if (kind === 'healthy') healthy += 1
-          else if (kind === 'degraded' || kind === 'unavailable') problem += 1
-          else noRecord += 1
+          if (kind === 'healthy') {
+            healthyCount += 1
+          } else if (kind === 'degraded' || kind === 'unavailable') {
+            problemCount += 1
+          } else {
+            noRecordCount += 1
+          }
         }
       }
     }
-    return {
-      groups: data.vendors.reduce(
-        (sum, vendor) => sum + vendor.groups.length,
-        0
-      ),
-      healthy,
-      problem,
-      noRecord,
-    }
-  }, [data])
+    return { groupCount, healthyCount, problemCount, noRecordCount }
+  }, [visibleVendors])
 
   const isFiltering = search.trim() !== '' || groupValue !== ALL_GROUPS_VALUE
   // placeholderData 保留旧数据，所以「首次无数据」和「后台刷新中」要分开判断。
@@ -223,7 +222,11 @@ export function ModelStatus() {
       // 供应商卡片按列瀑布流排布（窄屏单列，xl 起两列）：每张卡片按自身内容
       // 高度顺次落入列中，不会被同一行的最高卡片拉出空白、把后续分组挤到下面。
       // 两列从 xl（1280）开始：lg 宽度下两列只有约 377px，模型表会横向溢出。
-      <div className='gap-x-2 xl:columns-2'>
+      <div
+        className={
+          visibleVendors.length > 1 ? 'gap-x-2 xl:columns-2' : 'min-w-0'
+        }
+      >
         {visibleVendors.map((vendor) => (
           <VendorStatusCard key={vendor.vendor} vendor={vendor} />
         ))}
@@ -235,16 +238,7 @@ export function ModelStatus() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t('Model Status')}</SectionPageLayout.Title>
       <SectionPageLayout.Actions>
-        <ModelStatusToolbar
-          search={search}
-          onSearchChange={setSearch}
-          groupValue={groupValue}
-          groupOptions={groupOptions}
-          onGroupChange={setGroupValue}
-          windowHours={windowHours}
-          onWindowChange={setWindowHours}
-          autoRefreshMs={autoRefreshMs}
-          onAutoRefreshChange={setAutoRefreshMs}
+        <RefreshControls
           refreshing={refreshing}
           onRefresh={() => void query.refetch()}
           updatedAt={query.dataUpdatedAt}
@@ -256,14 +250,18 @@ export function ModelStatus() {
         />
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <div className='flex min-h-0 flex-col gap-2 pb-3'>
-          <Alert variant='default' className='px-2.5 py-1.5'>
-            <Info className='size-3.5' aria-hidden='true' />
-            <AlertDescription className='text-[11px] leading-relaxed'>
-              {t('Model Status: read only hint')}
-            </AlertDescription>
-          </Alert>
-
+        <div className='@container/status flex min-w-0 flex-col gap-2.5 pb-3'>
+          <ModelStatusToolbar
+            search={search}
+            onSearchChange={setSearch}
+            groupValue={groupValue}
+            groupOptions={groupOptions}
+            onGroupChange={setGroupValue}
+            windowHours={windowHours}
+            onWindowChange={setWindowHours}
+            autoRefreshMs={autoRefreshMs}
+            onAutoRefreshChange={setAutoRefreshMs}
+          />
           {query.isError && data ? (
             <Alert variant='destructive' className='px-2.5 py-1.5'>
               <AlertDescription className='text-[11px] leading-relaxed'>
@@ -274,7 +272,11 @@ export function ModelStatus() {
             </Alert>
           ) : null}
 
-          {data ? <SummaryCards {...summary} /> : null}
+          {data?.metrics_enabled ? <SummaryCards {...summary} /> : null}
+          <p className='text-muted-foreground flex items-start gap-1.5 text-xs leading-5'>
+            <Info className='mt-0.5 size-3.5 shrink-0' aria-hidden='true' />
+            {t('Model Status: read only hint')}
+          </p>
 
           {renderContent()}
         </div>
