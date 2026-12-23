@@ -74,9 +74,13 @@ func (mi *Model) MatchesName(name string) bool {
 	}
 }
 
-// resolveModelMetadata preserves catalog precedence: exact, prefix, suffix,
+// ResolveModelMetadata preserves catalog precedence: exact, prefix, suffix,
 // then contains. The first matching record within a rule type wins.
-func resolveModelMetadata(records []Model, names []string) map[string]*Model {
+//
+// Exported so other read paths (the model status page) resolve a concrete
+// model name to its metadata with exactly the same rule order as the model
+// square, instead of re-implementing the precedence.
+func ResolveModelMetadata(records []Model, names []string) map[string]*Model {
 	resolved := make(map[string]*Model)
 	for i := range records {
 		if records[i].NameRule == NameRuleExact {
@@ -119,7 +123,7 @@ func FillModelSquareStates(rows []*Model, configured map[string][]int, connectio
 	for name := range nameSet {
 		names = append(names, name)
 	}
-	resolved := resolveModelMetadata(metadata, names)
+	resolved := ResolveModelMetadata(metadata, names)
 	available := make(map[string]bool)
 	for _, connection := range connections {
 		available[connection.Model] = true

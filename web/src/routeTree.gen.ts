@@ -42,6 +42,7 @@ import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenti
 import { Route as AuthenticatedInvoiceManagementIndexRouteImport } from './routes/_authenticated/invoice-management/index'
 import { Route as AuthenticatedInvoicesIndexRouteImport } from './routes/_authenticated/invoices/index'
 import { Route as AuthenticatedKeysIndexRouteImport } from './routes/_authenticated/keys/index'
+import { Route as AuthenticatedModelStatusIndexRouteImport } from './routes/_authenticated/model-status/index'
 import { Route as AuthenticatedModelsPlazaIndexRouteImport } from './routes/_authenticated/models-plaza/index'
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models/index'
 import { Route as AuthenticatedModelsSectionRouteImport } from './routes/_authenticated/models/$section'
@@ -248,6 +249,12 @@ const AuthenticatedKeysIndexRoute = AuthenticatedKeysIndexRouteImport.update({
   path: '/keys/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedModelStatusIndexRoute =
+  AuthenticatedModelStatusIndexRouteImport.update({
+    id: '/model-status/',
+    path: '/model-status/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedModelsPlazaIndexRoute =
   AuthenticatedModelsPlazaIndexRouteImport.update({
     id: '/models-plaza/',
@@ -492,6 +499,7 @@ export interface FileRoutesByFullPath {
   '/invoice-management/': typeof AuthenticatedInvoiceManagementIndexRoute
   '/invoices/': typeof AuthenticatedInvoicesIndexRoute
   '/keys/': typeof AuthenticatedKeysIndexRoute
+  '/model-status/': typeof AuthenticatedModelStatusIndexRoute
   '/models-plaza/': typeof AuthenticatedModelsPlazaIndexRoute
   '/models/': typeof AuthenticatedModelsIndexRoute
   '/playground/': typeof AuthenticatedPlaygroundIndexRoute
@@ -559,6 +567,7 @@ export interface FileRoutesByTo {
   '/invoice-management': typeof AuthenticatedInvoiceManagementIndexRoute
   '/invoices': typeof AuthenticatedInvoicesIndexRoute
   '/keys': typeof AuthenticatedKeysIndexRoute
+  '/model-status': typeof AuthenticatedModelStatusIndexRoute
   '/models-plaza': typeof AuthenticatedModelsPlazaIndexRoute
   '/models': typeof AuthenticatedModelsIndexRoute
   '/playground': typeof AuthenticatedPlaygroundIndexRoute
@@ -630,6 +639,7 @@ export interface FileRoutesById {
   '/_authenticated/invoice-management/': typeof AuthenticatedInvoiceManagementIndexRoute
   '/_authenticated/invoices/': typeof AuthenticatedInvoicesIndexRoute
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
+  '/_authenticated/model-status/': typeof AuthenticatedModelStatusIndexRoute
   '/_authenticated/models-plaza/': typeof AuthenticatedModelsPlazaIndexRoute
   '/_authenticated/models/': typeof AuthenticatedModelsIndexRoute
   '/_authenticated/playground/': typeof AuthenticatedPlaygroundIndexRoute
@@ -700,6 +710,7 @@ export interface FileRouteTypes {
     | '/invoice-management/'
     | '/invoices/'
     | '/keys/'
+    | '/model-status/'
     | '/models-plaza/'
     | '/models/'
     | '/playground/'
@@ -767,6 +778,7 @@ export interface FileRouteTypes {
     | '/invoice-management'
     | '/invoices'
     | '/keys'
+    | '/model-status'
     | '/models-plaza'
     | '/models'
     | '/playground'
@@ -837,6 +849,7 @@ export interface FileRouteTypes {
     | '/_authenticated/invoice-management/'
     | '/_authenticated/invoices/'
     | '/_authenticated/keys/'
+    | '/_authenticated/model-status/'
     | '/_authenticated/models-plaza/'
     | '/_authenticated/models/'
     | '/_authenticated/playground/'
@@ -1121,6 +1134,13 @@ declare module '@tanstack/react-router' {
       path: '/keys'
       fullPath: '/keys/'
       preLoaderRoute: typeof AuthenticatedKeysIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/model-status/': {
+      id: '/_authenticated/model-status/'
+      path: '/model-status'
+      fullPath: '/model-status/'
+      preLoaderRoute: typeof AuthenticatedModelStatusIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/models-plaza/': {
@@ -1474,6 +1494,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInvoiceManagementIndexRoute: typeof AuthenticatedInvoiceManagementIndexRoute
   AuthenticatedInvoicesIndexRoute: typeof AuthenticatedInvoicesIndexRoute
   AuthenticatedKeysIndexRoute: typeof AuthenticatedKeysIndexRoute
+  AuthenticatedModelStatusIndexRoute: typeof AuthenticatedModelStatusIndexRoute
   AuthenticatedModelsPlazaIndexRoute: typeof AuthenticatedModelsPlazaIndexRoute
   AuthenticatedModelsIndexRoute: typeof AuthenticatedModelsIndexRoute
   AuthenticatedPlaygroundIndexRoute: typeof AuthenticatedPlaygroundIndexRoute
@@ -1506,6 +1527,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedInvoiceManagementIndexRoute,
   AuthenticatedInvoicesIndexRoute: AuthenticatedInvoicesIndexRoute,
   AuthenticatedKeysIndexRoute: AuthenticatedKeysIndexRoute,
+  AuthenticatedModelStatusIndexRoute: AuthenticatedModelStatusIndexRoute,
   AuthenticatedModelsPlazaIndexRoute: AuthenticatedModelsPlazaIndexRoute,
   AuthenticatedModelsIndexRoute: AuthenticatedModelsIndexRoute,
   AuthenticatedPlaygroundIndexRoute: AuthenticatedPlaygroundIndexRoute,

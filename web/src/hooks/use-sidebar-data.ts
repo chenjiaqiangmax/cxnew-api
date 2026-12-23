@@ -82,6 +82,13 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: Activity,
           },
           {
+            // 只读的分组×模型状态页：与 Overview 同属「看当前运行情况」，
+            // 因此紧跟在它后面，放在对外展示用的 Model Square 之前。
+            title: t('Model Status'),
+            url: '/model-status',
+            icon: Activity,
+          },
+          {
             title: t('Model Square'),
             url: '/models-plaza',
             icon: Store,

@@ -1,0 +1,220 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import dayjs from '@/lib/dayjs'
+import { useTranslation } from 'react-i18next'
+
+import {
+  StaticDataTable,
+  staticDataTableClassNames as tableStyles,
+} from '@/components/data-table'
+import { StatusBadge } from '@/components/status-badge'
+import { cn } from '@/lib/utils'
+
+import { classifyModelStatus, modelStatusLabelKey, type ModelStatusKind } from '../lib/status'
+import type { ModelStatusGroup, ModelStatusModel } from '../types'
+
+/** 小时桶起点 → 「MM-DD HH:00」。精度只到小时，不假装是精确时刻。 */
+function formatBucket(ts: number): string {
+  return dayjs(ts * 1000).format('MM-DD HH:00')
+}
+
+/** 耗时按量级自适应：1 秒以下用毫秒，以上用秒并保留一位小数。 */
+function formatDuration(ms: number): string {
+  if (ms <= 0) return '—'
+  if (ms < 1000) return `${ms} ms`
+  return `${(ms / 1000).toFixed(1)} s`
+}
+
+/**
+ * 状态 → 通用 StatusBadge 的变体。
+ *
+ * 复用组件里已有的 success / warning / danger / neutral 四档，
+ * 不再新造一套颜色映射。
+ */
+const STATUS_VARIANT: Record<
+  ModelStatusKind,
+  'success' | 'warning' | 'danger' | 'neutral'
+> = {
+  healthy: 'success',
+  degraded: 'warning',
+  unavailable: 'danger',
+  insufficient: 'neutral',
+  unknown: 'neutral',
+}
+
+/** 区块头部的「组内汇总」，与概览卡同一套判定，避免两处口径不一致。 */
+function summarizeGroup(models: ModelStatusModel[]) {
+  let healthy = 0
+  let problem = 0
+  let noRecord = 0
+  let lastTs = 0
+  for (const model of models) {
+    const kind = classifyModelStatus(model)
+    if (kind === 'healthy') healthy += 1
+    else if (kind === 'degraded' || kind === 'unavailable') problem += 1
+    else noRecord += 1
+    if (model.last_bucket_ts > lastTs) lastTs = model.last_bucket_ts
+  }
+  return { healthy, problem, noRecord, lastTs }
+}
+
+/**
+ * 供应商卡片里的一个分组区块：分组标题 + 该分组启用模型的状态表。
+ *
+ * 不再单独包 Card——卡片只作为供应商的最外层容器，嵌套卡片会把层级压扁。
+ * 首字/平均耗时两列用容器查询按卡片实际宽度隐藏，避免两列布局时把表格挤爆；
+ * 「最近检测」是需求要求展示的列，任何宽度下都保留。
+ *
+ * 阈值 560px 来自实测：单元格用 px-1 紧凑内边距后，七列全展开约需 540px 内容宽度。
+ * 1440 视口两列时卡片宽约 585px（内容区 559px）刚好放得下；1280 视口两列时卡片
+ * 只有约 505px，放不下会横向溢出，所以窄于 560px 时先收起这两列。
+ */
+export function GroupStatusSection(props: { group: ModelStatusGroup }) {
+  const { t } = useTranslation()
+  const summary = summarizeGroup(props.group.models)
+
+  return (
+    <section className='flex flex-col gap-1.5 px-3 py-2.5'>
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs'>
+        <span className='font-semibold'>{props.group.group}</span>
+        <span className='text-muted-foreground'>
+          {t('Model Status: count', { count: props.group.models.length })}
+        </span>
+        <span>
+          <span className='text-emerald-600 dark:text-emerald-400'>
+            {t('Model Status: healthy count', { count: summary.healthy })}
+          </span>
+          {' · '}
+          <span
+            className={
+              summary.problem > 0 ? 'text-destructive' : 'text-muted-foreground'
+            }
+          >
+            {t('Model Status: problem count', { count: summary.problem })}
+          </span>
+          {' · '}
+          <span className='text-muted-foreground'>
+            {t('Model Status: no record count', { count: summary.noRecord })}
+          </span>
+        </span>
+        <span className='text-muted-foreground ml-auto tabular-nums'>
+          {summary.lastTs > 0
+            ? t('Model Status: last check', { time: formatBucket(summary.lastTs) })
+            : t('Model Status: never checked')}
+        </span>
+      </div>
+      {props.group.models.length === 0 ? (
+        // 分组存在但没有模型：保留区块，只在这里说明，
+        // 否则用户会以为整个分组消失了。
+        <p className='text-muted-foreground py-2 text-xs'>
+          {t('Model Status: empty group')}
+        </p>
+      ) : (
+        <StaticDataTable
+          data={props.group.models}
+          getRowKey={(model) => model.model}
+          tableClassName='[&_th]:px-1 [&_td]:px-1'
+          headerRowClassName={tableStyles.compactHeaderRow}
+          columns={[
+            {
+              id: 'model',
+              header: t('Model Status: model'),
+              className: tableStyles.compactHeaderCell,
+              cellClassName: cn('break-all font-mono text-xs', tableStyles.compactCell),
+              cell: (model) => model.model,
+            },
+            {
+              id: 'status',
+              header: t('Model Status: status'),
+              className: tableStyles.compactHeaderCell,
+              cellClassName: tableStyles.compactCell,
+              cell: (model) => {
+                const kind = classifyModelStatus(model)
+                return (
+                  <StatusBadge
+                    label={t(modelStatusLabelKey(kind))}
+                    variant={STATUS_VARIANT[kind]}
+                    copyable={false}
+                  />
+                )
+              },
+            },
+            {
+              id: 'successRate',
+              header: t('Model Status: success rate'),
+              className: tableStyles.compactHeaderCell,
+              cellClassName: cn('tabular-nums', tableStyles.compactCell),
+              cell: (model) =>
+                model.request_count > 0
+                  ? `${model.success_rate.toFixed(1)}%`
+                  : '—',
+            },
+            {
+              id: 'ttft',
+              header: t('Model Status: first token'),
+              className: cn(
+                tableStyles.compactHeaderCell,
+                'hidden @min-[560px]/vendor:table-cell'
+              ),
+              cellClassName: cn(
+                'hidden tabular-nums @min-[560px]/vendor:table-cell',
+                tableStyles.compactCell
+              ),
+              cell: (model) => formatDuration(model.avg_ttft_ms),
+            },
+            {
+              id: 'latency',
+              header: t('Model Status: avg latency'),
+              className: cn(
+                tableStyles.compactHeaderCell,
+                'hidden @min-[560px]/vendor:table-cell'
+              ),
+              cellClassName: cn(
+                'hidden tabular-nums @min-[560px]/vendor:table-cell',
+                tableStyles.compactCell
+              ),
+              cell: (model) => formatDuration(model.avg_latency_ms),
+            },
+            {
+              id: 'requests',
+              header: t('Model Status: requests'),
+              className: tableStyles.compactHeaderCell,
+              cellClassName: cn('tabular-nums', tableStyles.compactCell),
+              cell: (model) => model.request_count,
+            },
+            {
+              id: 'lastCheck',
+              header: t('Model Status: last check short'),
+              className: tableStyles.compactHeaderCell,
+              cellClassName: cn('tabular-nums', tableStyles.compactCell),
+              cell: (model) =>
+                model.last_bucket_ts > 0 ? (
+                  formatBucket(model.last_bucket_ts)
+                ) : (
+                  <span className='text-muted-foreground'>
+                    {t('Model Status: no record')}
+                  </span>
+                ),
+            },
+          ]}
+        />
+      )}
+    </section>
+  )
+}

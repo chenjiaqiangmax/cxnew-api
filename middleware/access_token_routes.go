@@ -65,6 +65,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/user/self/groups":                    accessTokenScopeRule("profile:read"),
 	"GET /api/user/self":                           accessTokenScopeRule("profile:read"),
 	"GET /api/user/models":                         accessTokenScopeRule("profile:read"),
+	// 分组×模型状态页只读模型运行表现，归到模型读权限。
+	"GET /api/user/model-status": accessTokenScopeRule("model:read"),
 	"PUT /api/user/self":                           accessTokenScopeRule("profile:write"),
 	"DELETE /api/user/self":                        accessTokenScopeRule("account_security:write"),
 	"GET /api/user/access_tokens":                  accessTokenSessionRule,

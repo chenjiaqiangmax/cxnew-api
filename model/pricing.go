@@ -228,7 +228,7 @@ func updatePricing() {
 	for _, ability := range enableAbilities {
 		names = append(names, ability.Model)
 	}
-	metaMap := resolveModelMetadata(allMeta, names)
+	metaMap := ResolveModelMetadata(allMeta, names)
 
 	// 预加载供应商
 	var vendors []Vendor
