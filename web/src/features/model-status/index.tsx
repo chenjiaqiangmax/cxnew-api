@@ -220,10 +220,10 @@ export function ModelStatus() {
       )
     }
     return (
-      // 每行两个供应商卡片（窄屏回落单列）：供应商是并列关系，并排更像看板，
-      // items-start 让卡片按各自内容高度显示，不会被同一行的高卡片拉齐。
+      // 供应商卡片按列瀑布流排布（窄屏单列，xl 起两列）：每张卡片按自身内容
+      // 高度顺次落入列中，不会被同一行的最高卡片拉出空白、把后续分组挤到下面。
       // 两列从 xl（1280）开始：lg 宽度下两列只有约 377px，模型表会横向溢出。
-      <div className='grid grid-cols-1 items-start gap-3 xl:grid-cols-2'>
+      <div className='gap-x-3 xl:columns-2'>
         {visibleVendors.map((vendor) => (
           <VendorStatusCard key={vendor.vendor} vendor={vendor} />
         ))}

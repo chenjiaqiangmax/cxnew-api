@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import dayjs from '@/lib/dayjs'
+import { ChevronRight } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -75,7 +77,7 @@ function summarizeGroup(models: ModelStatusModel[]) {
 }
 
 /**
- * 供应商卡片里的一个分组区块：分组标题 + 该分组启用模型的状态表。
+ * 供应商卡片里的一个分组区块：可折叠的分组标题行 + 展开后的模型状态表。
  *
  * 不再单独包 Card——卡片只作为供应商的最外层容器，嵌套卡片会把层级压扁。
  * 首字/平均耗时两列用容器查询按卡片实际宽度隐藏，避免两列布局时把表格挤爆；
@@ -85,14 +87,63 @@ function summarizeGroup(models: ModelStatusModel[]) {
  * 1440 视口两列时卡片宽约 585px（内容区 559px）刚好放得下；1280 视口两列时卡片
  * 只有约 505px，放不下会横向溢出，所以窄于 560px 时先收起这两列。
  */
+
+/** 分组层级的整体状态：只要有一个异常就算异常，全好算正常，其余算波动。 */
+function groupStatusKind(
+  summary: ReturnType<typeof summarizeGroup>,
+  total: number
+): ModelStatusKind {
+  if (summary.healthy + summary.problem === 0) {
+    return 'unknown'
+  }
+  if (summary.problem > 0) {
+    return 'unavailable'
+  }
+  if (summary.healthy === total) {
+    return 'healthy'
+  }
+  return 'degraded'
+}
+
+/**
+ * 供应商卡片里的一个分组：标题行可点击折叠/展开，默认折叠。
+ * 折叠时只留汇总行，展开才渲染模型状态表，长页面不必一次铺满。
+ */
 export function GroupStatusSection(props: { group: ModelStatusGroup }) {
   const { t } = useTranslation()
   const summary = summarizeGroup(props.group.models)
+  const kind = groupStatusKind(summary, props.group.models.length)
+  // 默认折叠：一个供应商下常有多个分组、每组又有多个模型，全展开会把整页拉得很长。
+  // 折叠时只保留这行汇总（分组名、状态、模型数、可用/异常/无记录、最近检测），信息不丢。
+  const [expanded, setExpanded] = useState(false)
 
   return (
-    <section className='flex flex-col gap-1.5 px-3 py-2.5'>
-      <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs'>
+    <section className='flex flex-col'>
+      <button
+        type='button'
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+        className={cn(
+          // 左侧强调条始终占位（透明），展开时才着色，避免切换时横向跳动。
+          'focus-visible:ring-ring/50 flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 border-l-2 px-3 py-2 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none',
+          expanded
+            ? 'border-primary bg-muted/60'
+            : 'hover:bg-muted/40 border-transparent'
+        )}
+      >
+        <ChevronRight
+          className={cn(
+            'text-muted-foreground size-3.5 shrink-0 transition-transform',
+            expanded && 'rotate-90'
+          )}
+          aria-hidden='true'
+        />
         <span className='font-semibold'>{props.group.group}</span>
+        <StatusBadge
+          label={t(modelStatusLabelKey(kind))}
+          variant={STATUS_VARIANT[kind]}
+          copyable={false}
+        />
         <span className='text-muted-foreground'>
           {t('Model Status: count', { count: props.group.models.length })}
         </span>
@@ -118,14 +169,16 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
             ? t('Model Status: last check', { time: formatBucket(summary.lastTs) })
             : t('Model Status: never checked')}
         </span>
-      </div>
-      {props.group.models.length === 0 ? (
-        // 分组存在但没有模型：保留区块，只在这里说明，
-        // 否则用户会以为整个分组消失了。
-        <p className='text-muted-foreground py-2 text-xs'>
-          {t('Model Status: empty group')}
-        </p>
-      ) : (
+      </button>
+      {expanded ? (
+        <div className='px-3 pt-0.5 pb-2.5'>
+          {props.group.models.length === 0 ? (
+            // 分组存在但没有模型：保留区块，只在这里说明，
+            // 否则用户会以为整个分组消失了。
+            <p className='text-muted-foreground py-2 text-xs'>
+              {t('Model Status: empty group')}
+            </p>
+          ) : (
         <StaticDataTable
           data={props.group.models}
           getRowKey={(model) => model.model}
@@ -214,7 +267,9 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
             },
           ]}
         />
-      )}
+          )}
+        </div>
+      ) : null}
     </section>
   )
 }

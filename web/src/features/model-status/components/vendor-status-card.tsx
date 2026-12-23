@@ -65,7 +65,7 @@ export function VendorStatusCard(props: { vendor: ModelStatusVendor }) {
       : props.vendor.vendor
 
   return (
-    <Card className='@container/vendor gap-0 overflow-hidden py-0'>
+    <Card className='@container/vendor mb-3 gap-0 overflow-hidden py-0 break-inside-avoid'>
       <CardHeader className='bg-muted/40 border-b px-3 py-2'>
         <CardTitle className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
           <button

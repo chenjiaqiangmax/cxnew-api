@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -104,6 +104,17 @@ function vendorCard(container: HTMLElement, name: string): HTMLElement {
   return card
 }
 
+/** 按分组名取它的折叠按钮；找不到直接报错。 */
+function groupToggle(container: HTMLElement, group: string): HTMLElement {
+  const toggle = [...container.querySelectorAll<HTMLElement>('button')].find(
+    (button) => button.textContent?.trim().startsWith(group)
+  )
+  if (!toggle) {
+    throw new Error(`group toggle not found: ${group}`)
+  }
+  return toggle
+}
+
 // restoreMocks 在每个用例前恢复 spy，所以 mock 要放进 beforeEach 而不是 beforeAll。
 beforeEach(() => {
   vi.spyOn(api, 'get').mockResolvedValue({
@@ -121,28 +132,50 @@ describe('model status page layout', () => {
     await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
 
     const cards = vendorCards(container)
-    expect(cards[0].parentElement).toHaveClass(
-      'grid',
-      'grid-cols-1',
-      'xl:grid-cols-2'
-    )
+    const flow = cards[0].parentElement
+    expect(flow).toHaveClass('xl:columns-2', 'gap-x-3')
+    expect(flow).not.toHaveClass('grid')
+    // 每张卡片要避免被拆到两列里，并保留列内垂直间距。
+    for (const card of cards) {
+      expect(card).toHaveClass('break-inside-avoid', 'mb-3')
+    }
     // 每个供应商恰好一张卡片，卡片里不能再嵌套同一层级的卡片。
     for (const card of cards) {
       expect(card.querySelectorAll('[data-slot=card]')).toHaveLength(0)
     }
   })
 
-  it('groups each vendor card into a section per group with its model rows', async () => {
+  it('groups each vendor card into a collapsed section per group by default', async () => {
     const { container } = renderPage()
     await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
 
     const acme = vendorCard(container, 'Acme')
     const sections = acme.querySelectorAll('section')
     expect(sections).toHaveLength(1)
-    expect(sections[0].textContent).toContain('default')
-    expect(sections[0].textContent).toContain('acme-chat')
+    // 默认折叠：分组标题还在，但模型表不渲染，节省纵向空间。
+    const toggle = groupToggle(acme, 'default')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(acme.querySelector('table')).toBeNull()
     // 供应商卡片里只应该有它自己的分组，不混入另一个供应商的分组。
     expect(acme.textContent).not.toContain('globex-chat')
+  })
+
+  it('expands the group on click and collapses it again on the second click', async () => {
+    const { container } = renderPage()
+    await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
+
+    const acme = vendorCard(container, 'Acme')
+    const toggle = groupToggle(acme, 'default')
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const table = acme.querySelector('table')
+    expect(table).not.toBeNull()
+    expect(table?.textContent).toContain('acme-chat')
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(acme.querySelector('table')).toBeNull()
   })
 
   it('hides secondary latency columns when the vendor card is narrow but keeps last check', async () => {
@@ -150,6 +183,7 @@ describe('model status page layout', () => {
     await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
 
     const acme = vendorCard(container, 'Acme')
+    fireEvent.click(groupToggle(acme, 'default'))
     const headers = [...acme.querySelectorAll('th')]
     const headerClass = (key: string) =>
       headers.find((th) => th.textContent === key)?.className ?? ''
@@ -165,5 +199,22 @@ describe('model status page layout', () => {
     const acme = vendorCard(container, 'Acme')
     expect(acme.textContent).toContain('Model Status: group count')
     expect(acme.textContent).toContain('Model Status: healthy count')
+  })
+
+  it('shows a status badge on the collapsed group row', async () => {
+    const { container } = renderPage()
+    await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
+
+    // Acme/default 只有一个 99% 成功的模型 → 分组整体应为「可用」。
+    const defaultToggle = groupToggle(vendorCard(container, 'Acme'), 'default')
+    const badge = defaultToggle.querySelector('[data-slot=status-badge]')
+    expect(badge).not.toBeNull()
+    expect(badge?.textContent).toBe('Model Status: healthy')
+
+    // Globex/vip 没有请求记录 → 无记录，而不是被当成不可用。
+    const vipToggle = groupToggle(vendorCard(container, 'Globex'), 'vip')
+    expect(
+      vipToggle.querySelector('[data-slot=status-badge]')?.textContent
+    ).toBe('Model Status: no record')
   })
 })
