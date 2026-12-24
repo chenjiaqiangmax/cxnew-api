@@ -80,6 +80,7 @@ function applyFilters(
       }
       groups.push({
         group: group.group,
+        group_ratio: group.group_ratio,
         avg_tps: group.avg_tps,
         models,
       })

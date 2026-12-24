@@ -28,6 +28,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import dayjs from '@/lib/dayjs'
 import { formatThroughput } from '@/features/performance-metrics/lib/format'
+import { formatPlazaRatio } from '@/features/models-plaza/lib/format'
 import { cn } from '@/lib/utils'
 
 import {
@@ -138,6 +139,12 @@ export function GroupStatusSection(props: { group: ModelStatusGroup }) {
         />
         <span className='min-w-0 font-semibold wrap-anywhere @min-[450px]/vendor:min-w-20'>
           {props.group.group}
+        </span>
+        <span
+          className='text-muted-foreground text-[11px] font-normal tabular-nums'
+          title={t('Ratio')}
+        >
+          {formatPlazaRatio(props.group.group_ratio ?? 1)}
         </span>
         <StatusBadge
           label={label}

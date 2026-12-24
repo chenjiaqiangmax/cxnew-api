@@ -38,6 +38,8 @@ export type ModelStatusModel = {
 
 export type ModelStatusGroup = {
   group: string
+  /** 分组倍率，与模型广场同一口径；当前用户分组有专属覆盖时取覆盖值。 */
+  group_ratio: number
   /** Group-level output speed derived from the same perf_metrics rows. */
   avg_tps: number
   /** Empty means the group exists but has no enabled model. */

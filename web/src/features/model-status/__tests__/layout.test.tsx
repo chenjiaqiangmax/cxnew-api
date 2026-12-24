@@ -37,6 +37,7 @@ const queryData: ModelStatusData = {
       groups: [
         {
           group: 'default',
+          group_ratio: 1,
           avg_tps: 42,
           models: [
             {
@@ -58,6 +59,7 @@ const queryData: ModelStatusData = {
       groups: [
         {
           group: 'vip',
+          group_ratio: 1.5,
           avg_tps: 0,
           models: [
             {
@@ -295,6 +297,18 @@ describe('model status page layout', () => {
     expect(headers).toContain('Model Status: tps')
     expect(headers).not.toContain('Model Status: requests')
     expect(acme.querySelector('table')?.textContent).toContain('42.5 t/s')
+  })
+
+  it('shows the group ratio next to the group name', async () => {
+    const { container } = renderPage()
+    await waitFor(() => expect(vendorCards(container)).toHaveLength(2))
+
+    const defaultToggle = groupToggle(vendorCard(container, 'Acme'), 'default')
+    expect(defaultToggle.textContent).toContain('×1')
+
+    // 非 1 的倍率按三位小数格式化，与模型广场同一口径。
+    const vipToggle = groupToggle(vendorCard(container, 'Globex'), 'vip')
+    expect(vipToggle.textContent).toContain('×1.5')
   })
 
   it('keeps totals in a compact two-by-two grid on phones and one row on desktop', async () => {

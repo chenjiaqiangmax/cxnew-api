@@ -31,9 +31,11 @@ type modelStatusModel struct {
 }
 
 type modelStatusGroup struct {
-	Group  string             `json:"group"`
-	AvgTps float64            `json:"avg_tps"`
-	Models []modelStatusModel `json:"models"`
+	Group string `json:"group"`
+	// GroupRatio 与模型广场同一口径：分组基础倍率，当前用户分组有专属覆盖时取覆盖值。
+	GroupRatio float64            `json:"group_ratio"`
+	AvgTps     float64            `json:"avg_tps"`
+	Models     []modelStatusModel `json:"models"`
 }
 
 // modelStatusVendor 是最外层：供应商 → 分组 → 模型，与模型广场同一层级口径。
@@ -210,10 +212,12 @@ func GetModelStatus(c *gin.Context) {
 				}
 				return groupModels[i].Model < groupModels[j].Model
 			})
+			groupRatio := service.GetUserGroupRatio(userGroup, groupName)
 			vendorEntry.Groups = append(vendorEntry.Groups, modelStatusGroup{
-				Group:  groupName,
-				AvgTps: modelStatusTps(outputTokens, generationMs),
-				Models: groupModels,
+				Group:      groupName,
+				GroupRatio: groupRatio,
+				AvgTps:     modelStatusTps(outputTokens, generationMs),
+				Models:     groupModels,
 			})
 		}
 		resp.Vendors = append(resp.Vendors, vendorEntry)
