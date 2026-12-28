@@ -27,7 +27,7 @@ import type { z } from 'zod'
 
 import { Dialog } from '@/components/dialog'
 import { PasswordInput } from '@/components/password-input'
-import { Turnstile } from '@/components/turnstile'
+import { CapWidget } from '@/components/cap-widget'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -44,7 +44,7 @@ import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
 import { loginFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
-import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
+import { useCap } from '@/features/auth/hooks/use-cap'
 import { beginPasskeyLogin, finishPasskeyLogin } from '@/features/auth/passkey'
 import {
   requestPasskeyAssertion,
@@ -95,11 +95,11 @@ export function UserAuthForm({
       status?.data?.password_login_encryption_enabled ??
       false) === true
   const {
-    isTurnstileEnabled,
-    turnstileWidgetKey,
-    turnstileProps,
-    consumeTurnstileToken,
-  } = useTurnstile()
+    isCapEnabled,
+    capWidgetKey,
+    capProps,
+    consumeCapToken,
+  } = useCap()
   const { handleLoginResult } = useAuthRedirect()
 
   const hasUserAgreement = Boolean(status?.user_agreement_enabled)
@@ -163,15 +163,15 @@ export function UserAuthForm({
       return
     }
 
-    const submittedTurnstileToken = consumeTurnstileToken()
-    if (submittedTurnstileToken === null) return
+    const submittedCapToken = consumeCapToken()
+    if (submittedCapToken === null) return
 
     setIsLoading(true)
     try {
       const res = await login({
         username: data.username,
         password: data.password,
-        turnstile: submittedTurnstileToken,
+        turnstile: submittedCapToken,
         passwordEncryptionEnabled: passwordLoginEncryptionEnabled,
       })
 
@@ -398,10 +398,10 @@ export function UserAuthForm({
               {t('Sign in')}
             </Button>
 
-            {/* Turnstile */}
-            {isTurnstileEnabled && (
+            {/* Cap */}
+            {isCapEnabled && (
               <div className='mt-2'>
-                <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
+                <CapWidget key={capWidgetKey} {...capProps} />
               </div>
             )}
           </>

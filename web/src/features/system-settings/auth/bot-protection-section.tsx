@@ -44,9 +44,10 @@ import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const botProtectionSchema = z.object({
-  TurnstileCheckEnabled: z.boolean(),
-  TurnstileSiteKey: z.string().optional(),
-  TurnstileSecretKey: z.string().optional(),
+  CapCheckEnabled: z.boolean(),
+  CapEndpoint: z.string().optional(),
+  CapSiteKey: z.string().optional(),
+  CapSecretKey: z.string().optional(),
 })
 
 type BotProtectionFormValues = z.infer<typeof botProtectionSchema>
@@ -75,13 +76,15 @@ export function BotProtectionSection({
       ([key, value]) =>
         value !== defaultValues[key as keyof BotProtectionFormValues]
     )
-    const turnstileEnableUpdate = updates.find(
-      ([key, value]) => key === 'TurnstileCheckEnabled' && value === true
+    // Save the endpoint and keys before turning verification on: the server
+    // rejects enabling Cap while any of them is empty.
+    const capEnableUpdate = updates.find(
+      ([key, value]) => key === 'CapCheckEnabled' && value === true
     )
-    const orderedUpdates = turnstileEnableUpdate
+    const orderedUpdates = capEnableUpdate
       ? [
-          ...updates.filter(([key]) => key !== 'TurnstileCheckEnabled'),
-          turnstileEnableUpdate,
+          ...updates.filter(([key]) => key !== 'CapCheckEnabled'),
+          capEnableUpdate,
         ]
       : updates
 
@@ -100,36 +103,34 @@ export function BotProtectionSection({
           />
           <FormField
             control={form.control}
-            name='TurnstileCheckEnabled'
+            name='CapEndpoint'
             render={({ field }) => (
-              <SettingsSwitchItem>
-                <SettingsSwitchContent>
-                  <FormLabel>{t('Enable Turnstile')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Protect login and registration with Cloudflare Turnstile'
-                    )}
-                  </FormDescription>
-                </SettingsSwitchContent>
+              <FormItem>
+                <FormLabel>{t('Cap Endpoint')}</FormLabel>
                 <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
+                  <Input
+                    placeholder={t('https://cap.example.com')}
+                    autoComplete='off'
+                    {...field}
                   />
                 </FormControl>
-              </SettingsSwitchItem>
+                <FormDescription>
+                  {t('Base URL of your capd server')}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
             )}
           />
 
           <FormField
             control={form.control}
-            name='TurnstileSiteKey'
+            name='CapSiteKey'
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t('Site Key')}</FormLabel>
+                <FormLabel>{t('Cap Site Key')}</FormLabel>
                 <FormControl>
                   <Input
-                    placeholder={t('Your Turnstile site key')}
+                    placeholder={t('Your Cap site key')}
                     autoComplete='off'
                     {...field}
                   />
@@ -141,20 +142,44 @@ export function BotProtectionSection({
 
           <FormField
             control={form.control}
-            name='TurnstileSecretKey'
+            name='CapSecretKey'
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t('Secret Key')}</FormLabel>
+                <FormLabel>{t('Cap Secret Key')}</FormLabel>
                 <FormControl>
                   <Input
                     type='password'
-                    placeholder={t('Your Turnstile secret key')}
+                    placeholder={t('Leave blank to keep the current secret')}
                     autoComplete='new-password'
                     {...field}
                   />
                 </FormControl>
+                <FormDescription>
+                  {t('The secret starts with sk- and stays on the server.')}
+                </FormDescription>
                 <FormMessage />
               </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name='CapCheckEnabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Enable Cap')}</FormLabel>
+                  <FormDescription>
+                    {t('Protect login and registration with Cap')}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
             )}
           />
         </SettingsForm>

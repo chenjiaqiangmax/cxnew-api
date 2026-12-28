@@ -37,10 +37,8 @@ export function Profile() {
   const permissions = useAuthStore((s) => s.auth.user?.permissions)
 
   const checkinEnabled = status?.checkin_enabled === true
-  const turnstileEnabled = !!(
-    status?.turnstile_check && status?.turnstile_site_key
-  )
-  const turnstileSiteKey = status?.turnstile_site_key || ''
+  const capEnabled = Boolean(status?.cap_check && status?.cap_api_endpoint)
+  const capApiEndpoint = status?.cap_api_endpoint || ''
   const canConfigureSidebar = permissions?.sidebar_settings !== false
   // Older cached status payloads lack these fields; the site default is on.
   const quotaRemindEnabled = status?.quota_remind_enabled !== false
@@ -74,8 +72,8 @@ export function Profile() {
                 {checkinEnabled && (
                   <CheckinCalendarCard
                     checkinEnabled={checkinEnabled}
-                    turnstileEnabled={turnstileEnabled}
-                    turnstileSiteKey={turnstileSiteKey}
+                    capEnabled={capEnabled}
+                    capApiEndpoint={capApiEndpoint}
                   />
                 )}
                 {canConfigureSidebar && <SidebarModulesCard />}

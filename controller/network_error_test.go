@@ -56,17 +56,17 @@ func TestServiceOutagesHideConnectionDetails(t *testing.T) {
 	require.NoError(t, err)
 	common.WeChatAuthEnabled, common.WeChatServerAddress = true, server.URL
 
-	// All HTTP services go to the closed local port, including Turnstile's
-	// fixed Cloudflare URL. No verification code leaves the test process.
+	// All HTTP services go to the closed local port, including Cap's
+	// siteverify endpoint. No verification code leaves the test process.
 	http.DefaultTransport = emailHTTPTransport(func(req *http.Request) (*http.Response, error) {
 		return nil, cacheErr
 	})
-	oldTurnstile, oldSecret := common.TurnstileCheckEnabled, common.TurnstileSecretKey
+	oldCap, oldEndpoint, oldSiteKey, oldSecret := common.CapCheckEnabled, common.CapEndpoint, common.CapSiteKey, common.CapSecretKey
 	oldRegister, oldPasswordRegister, oldVerification := common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled
-	common.TurnstileCheckEnabled, common.TurnstileSecretKey = true, "test-secret"
+	common.CapCheckEnabled, common.CapEndpoint, common.CapSiteKey, common.CapSecretKey = true, "https://cap.test", "site-key", "test-secret"
 	common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = true, true, true
 	t.Cleanup(func() {
-		common.TurnstileCheckEnabled, common.TurnstileSecretKey = oldTurnstile, oldSecret
+		common.CapCheckEnabled, common.CapEndpoint, common.CapSiteKey, common.CapSecretKey = oldCap, oldEndpoint, oldSiteKey, oldSecret
 		common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = oldRegister, oldPasswordRegister, oldVerification
 	})
 
@@ -81,7 +81,7 @@ func TestServiceOutagesHideConnectionDetails(t *testing.T) {
 		}},
 		{"SMTP", "/api/verification?email=reader@example.org", "", `"success":true`, SendEmailVerification},
 		{"WeChat", "/api/oauth/wechat?code=private-test-code", "", public, WeChatAuth},
-		{"Turnstile", "/api/verification?turnstile=private-test-code", "", "Turnstile verification failed", middleware.TurnstileCheck()},
+		{"Cap", "/api/verification?turnstile=private-test-code", "", "Cap verification failed", middleware.CapCheck()},
 		{"OIDC", "/api/custom-oauth-provider/discovery", fmt.Sprintf(`{"well_known_url":%q}`, server.URL+"/private-test-code"), "Unable to connect to OIDC server", FetchCustomOAuthDiscovery},
 		{"Ollama stream", "/api/channel/ollama/pull/stream", `{"channel_id":1,"model_name":"demo"}`, public, OllamaPullModelStream},
 		{"ratio sync", "/api/ratio_sync/fetch", fmt.Sprintf(`{"upstreams":[{"name":"local","base_url":%q}],"timeout":1}`, server.URL), public, FetchUpstreamRatios},
@@ -105,7 +105,7 @@ func TestServiceOutagesHideConnectionDetails(t *testing.T) {
 			assert.NotContains(t, body, host)
 			assert.NotContains(t, body, port)
 			assert.NotContains(t, body, "private-test-code")
-			if tc.name == "Turnstile" {
+			if tc.name == "Cap" {
 				assert.True(t, c.IsAborted())
 			}
 		})

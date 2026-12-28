@@ -23,44 +23,48 @@ import { toast } from 'sonner'
 import { useStatus } from '@/hooks/use-status'
 
 /**
- * Hook for managing Turnstile verification
+ * Hook for managing Cap verification.
+ *
+ * Cap tokens are single-use, so a submission consumes the token and remounts
+ * the widget (bump `capWidgetKey`) to obtain a fresh challenge for the next
+ * attempt.
  */
-export function useTurnstile() {
+export function useCap() {
   const { status } = useStatus()
-  const [turnstileToken, setTurnstileToken] = useState('')
-  const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
-  const clearToken = useCallback(() => setTurnstileToken(''), [])
+  const [capToken, setCapToken] = useState('')
+  const [capWidgetKey, setCapWidgetKey] = useState(0)
+  const clearToken = useCallback(() => setCapToken(''), [])
 
-  const isTurnstileEnabled =
-    status?.turnstile_check ?? status?.data?.turnstile_check ?? false
-  const siteKey =
-    status?.turnstile_site_key ?? status?.data?.turnstile_site_key ?? ''
-  const turnstileReady =
-    !isTurnstileEnabled || Boolean(siteKey && turnstileToken)
+  const isCapEnabled = status?.cap_check ?? status?.data?.cap_check ?? false
+  const apiEndpoint =
+    status?.cap_api_endpoint ?? status?.data?.cap_api_endpoint ?? ''
+  const assetBase = status?.cap_asset_base ?? status?.data?.cap_asset_base ?? ''
+  const capReady = !isCapEnabled || Boolean(apiEndpoint && capToken)
 
   // Siteverify can consume the token even when the operation that follows fails.
-  const consumeTurnstileToken = (): string | null => {
-    if (!isTurnstileEnabled) return ''
-    if (!turnstileReady) {
+  const consumeCapToken = (): string | null => {
+    if (!isCapEnabled) return ''
+    if (!capReady) {
       toast.info(
         i18next.t('Please wait a moment, human check is initializing...')
       )
       return null
     }
     clearToken()
-    setTurnstileWidgetKey((current) => current + 1)
-    return turnstileToken
+    setCapWidgetKey((current) => current + 1)
+    return capToken
   }
 
   return {
-    isTurnstileEnabled,
-    turnstileReady,
-    turnstileWidgetKey,
-    turnstileProps: {
-      siteKey,
-      onVerify: setTurnstileToken,
-      onExpire: clearToken,
+    isCapEnabled,
+    capReady,
+    capWidgetKey,
+    capProps: {
+      apiEndpoint,
+      assetBase,
+      onVerify: setCapToken,
+      onReset: clearToken,
     },
-    consumeTurnstileToken,
+    consumeCapToken,
   }
 }

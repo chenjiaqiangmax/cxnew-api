@@ -108,9 +108,10 @@ const AUTH_SECTIONS = [
     build: (settings: AuthSettings) => (
       <BotProtectionSection
         defaultValues={{
-          TurnstileCheckEnabled: settings.TurnstileCheckEnabled,
-          TurnstileSiteKey: settings.TurnstileSiteKey,
-          TurnstileSecretKey: settings.TurnstileSecretKey,
+          CapCheckEnabled: settings.CapCheckEnabled,
+          CapEndpoint: settings.CapEndpoint,
+          CapSiteKey: settings.CapSiteKey,
+          CapSecretKey: settings.CapSecretKey,
         }}
       />
     ),

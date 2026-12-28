@@ -115,8 +115,9 @@ export interface SystemStatus {
     wechat_qr_code_image_url?: string
     wechat_account_qrcode_image_url?: string
     WeChatAccountQRCodeImageURL?: string
-    turnstile_check?: boolean
-    turnstile_site_key?: string
+    cap_check?: boolean
+    cap_api_endpoint?: string
+    cap_asset_base?: string
     email_verification?: boolean
     self_use_mode_enabled?: boolean
     display_in_currency?: boolean
@@ -162,8 +163,9 @@ export interface SystemStatus {
   wechat_qr_code_image_url?: string
   wechat_account_qrcode_image_url?: string
   WeChatAccountQRCodeImageURL?: string
-  turnstile_check?: boolean
-  turnstile_site_key?: string
+  cap_check?: boolean
+  cap_api_endpoint?: string
+  cap_asset_base?: string
   email_verification?: boolean
   self_use_mode_enabled?: boolean
   display_in_currency?: boolean

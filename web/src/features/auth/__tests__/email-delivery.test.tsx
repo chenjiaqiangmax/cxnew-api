@@ -16,6 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+// Robot-protection regression for the public email flows: the bot check must
+// be required server-side, the submit button stays disabled until Cap reports
+// a solve, and every submission needs a fresh one-time token. cap-widget is a
+// browser custom element (its module only registers it), so the tests drive
+// the widget by dispatching the same bubbling events the real widget emits.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -34,6 +39,8 @@ import { STATUS_QUERY_KEY } from '@/lib/status-query'
 import { ForgotPassword } from '../forgot-password'
 import { SignUp } from '../sign-up'
 import type { SystemStatus } from '../types'
+
+vi.mock('cap-widget', () => ({}))
 
 async function renderAuthPage(page: typeof SignUp, status: SystemStatus) {
   const client = new QueryClient()
@@ -108,7 +115,7 @@ it('shows a conditional notice and cooldown for an accepted registration email r
   ).toBeVisible()
 })
 
-it('lets existing users request a reset when registration and Turnstile are off', async () => {
+it('lets existing users request a reset when registration and Cap are off', async () => {
   const user = userEvent.setup()
   const get = vi
     .spyOn(api, 'get')
@@ -116,7 +123,7 @@ it('lets existing users request a reset when registration and Turnstile are off'
   await renderAuthPage(ForgotPassword, {
     register_enabled: false,
     password_login_enabled: true,
-    turnstile_check: false,
+    cap_check: false,
   })
   expect(screen.queryByRole('link', { name: 'Sign up' })).toBeNull()
   await user.type(
@@ -130,43 +137,35 @@ it('lets existing users request a reset when registration and Turnstile are off'
   })
 })
 
-it('blocks email and explains a missing site key when Turnstile is enabled', async () => {
+it('blocks email and explains a missing endpoint when Cap is enabled', async () => {
   await renderAuthPage(ForgotPassword, {
-    turnstile_check: true,
-    turnstile_site_key: '',
+    cap_check: true,
+    cap_api_endpoint: '',
   })
   expect(
     screen.getByRole('button', { name: 'Send reset email' })
   ).toBeDisabled()
-  expect(screen.getByRole('alert')).toHaveTextContent(/Turnstile/)
+  expect(screen.getByRole('alert')).toHaveTextContent(/Cap/)
 })
 
-it('waits for a pending Turnstile script after navigating to password recovery', async () => {
-  const script = document.createElement('script')
-  script.id = 'cf-turnstile'
-  document.head.append(script)
-  try {
-    await renderAuthPage(ForgotPassword, {
-      turnstile_check: true,
-      turnstile_site_key: 'test-site',
-    })
-    const send = screen.getByRole('button', { name: 'Send reset email' })
-    expect(send).toBeDisabled()
-    vi.stubGlobal('turnstile', {
-      render: (
-        _element: HTMLElement,
-        options: { callback: (token: string) => void }
-      ) => {
-        options.callback('verified')
-      },
-    })
-    act(() => {
-      script.dispatchEvent(new Event('load'))
-    })
-    expect(send).toBeEnabled()
-  } finally {
-    script.remove()
-  }
+it('enables the submit button once Cap reports a solve event', async () => {
+  await renderAuthPage(ForgotPassword, {
+    cap_check: true,
+    cap_api_endpoint: 'https://cap.test/site-key/',
+  })
+  const send = screen.getByRole('button', { name: 'Send reset email' })
+  expect(send).toBeDisabled()
+  const widget = document.querySelector('cap-widget')
+  expect(widget).not.toBeNull()
+  expect(widget?.getAttribute('data-cap-api-endpoint')).toBe(
+    'https://cap.test/site-key/'
+  )
+  act(() => {
+    widget?.dispatchEvent(
+      new CustomEvent('solve', { detail: { token: 'verified' } })
+    )
+  })
+  expect(send).toBeEnabled()
 })
 
 it.each([
@@ -177,26 +176,16 @@ it.each([
     path: '/api/reset_password',
   },
 ])(
-  'requires a fresh Turnstile token for $path after expiry or a failed request',
+  'requires a fresh Cap token for $path after expiry or a failed request',
   async ({ page, name, path }) => {
     const user = userEvent.setup()
     const get = vi
       .spyOn(api, 'get')
       .mockResolvedValue({ data: { success: false } })
-    const renderWidget = vi.fn<
-      (
-        element: HTMLElement,
-        options: {
-          callback: (token: string) => void
-          'expired-callback': () => void
-        }
-      ) => void
-    >()
-    vi.stubGlobal('turnstile', { render: renderWidget })
     await renderAuthPage(page, {
       email_verification: true,
-      turnstile_check: true,
-      turnstile_site_key: 'test-site',
+      cap_check: true,
+      cap_api_endpoint: 'https://cap.test/site-key/',
     })
     await user.type(
       screen.getByRole('textbox', { name: /email/i }),
@@ -204,12 +193,22 @@ it.each([
     )
     const send = screen.getByRole('button', { name })
     expect(send).toBeDisabled()
-    const widget = renderWidget.mock.calls[0][1]
-    act(() => widget.callback('expired'))
+    const firstWidget = document.querySelector('cap-widget')
+    act(() => {
+      firstWidget?.dispatchEvent(
+        new CustomEvent('solve', { detail: { token: 'expired' } })
+      )
+    })
     expect(send).toBeEnabled()
-    act(() => widget['expired-callback']())
+    act(() => {
+      firstWidget?.dispatchEvent(new CustomEvent('reset', { detail: {} }))
+    })
     expect(send).toBeDisabled()
-    act(() => widget.callback('first'))
+    act(() => {
+      firstWidget?.dispatchEvent(
+        new CustomEvent('solve', { detail: { token: 'first' } })
+      )
+    })
     await user.click(send)
     await waitFor(() =>
       expect(get).toHaveBeenCalledWith(path, {
@@ -217,8 +216,13 @@ it.each([
       })
     )
     expect(await screen.findByRole('button', { name })).toBeDisabled()
-    const nextWidget = renderWidget.mock.calls[1][1]
-    act(() => nextWidget.callback('second'))
+    const nextWidget = document.querySelector('cap-widget')
+    expect(nextWidget).not.toBe(firstWidget)
+    act(() => {
+      nextWidget?.dispatchEvent(
+        new CustomEvent('solve', { detail: { token: 'second' } })
+      )
+    })
     await user.click(send)
     await waitFor(() =>
       expect(get).toHaveBeenLastCalledWith(path, {
@@ -227,3 +231,4 @@ it.each([
     )
   }
 )
+

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -96,6 +97,11 @@ func GetOptions(c *gin.Context) {
 			strings.HasSuffix(k, "secret") ||
 			strings.HasSuffix(k, "api_key") ||
 			strings.HasSuffix(k, "private_key")
+		// Cap's site key is public (it reaches the browser via /api/status
+		// anyway); the settings page needs it back to display and edit it.
+		if k == "CapSiteKey" {
+			isSensitiveKey = false
+		}
 		if isSensitiveKey {
 			continue
 		}
@@ -201,6 +207,23 @@ func UpdateOption(c *gin.Context) {
 	default:
 		option.Value = fmt.Sprintf("%v", option.Value)
 	}
+	if option.Key == "CapEndpoint" {
+		endpoint := strings.TrimRight(strings.TrimSpace(option.Value.(string)), "/")
+		parsed, err := url.Parse(endpoint)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			common.ApiErrorT(c, "Cap endpoint must be a valid URL")
+			return
+		}
+		option.Value = endpoint
+	}
+	if option.Key == "CapSecretKey" && strings.TrimSpace(option.Value.(string)) == "" {
+		// An empty secret in the settings form means "keep the stored one".
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"message": "",
+		})
+		return
+	}
 	switch option.Key {
 	case "QuotaForInviter", "QuotaForInvitee", "quota_setting.invite_recharge_rebate_ratio":
 		if isPositiveOptionValue(option.Value.(string)) && !operation_setting.IsPaymentComplianceConfirmed() {
@@ -255,9 +278,9 @@ func UpdateOption(c *gin.Context) {
 			common.ApiErrorT(c, "Cannot enable WeChat login. Enter the WeChat login settings first.")
 			return
 		}
-	case "TurnstileCheckEnabled":
-		if option.Value == "true" && common.TurnstileSiteKey == "" {
-			common.ApiErrorT(c, "Cannot enable Turnstile verification. Enter the Turnstile settings first.")
+	case "CapCheckEnabled":
+		if option.Value == "true" && (common.CapEndpoint == "" || common.CapSiteKey == "" || common.CapSecretKey == "") {
+			common.ApiErrorT(c, "Cannot enable Cap verification. Enter the Cap settings first.")
 			return
 		}
 	case "TelegramOAuthEnabled":

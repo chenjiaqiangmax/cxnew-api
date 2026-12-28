@@ -38,9 +38,10 @@ import type { UpdateOptionRequest } from '../../types'
 import { BotProtectionSection } from '../bot-protection-section'
 
 const defaults = {
-  TurnstileCheckEnabled: false,
-  TurnstileSiteKey: '',
-  TurnstileSecretKey: '',
+  CapCheckEnabled: false,
+  CapEndpoint: '',
+  CapSiteKey: '',
+  CapSecretKey: '',
 }
 
 let testI18n: i18n
@@ -85,7 +86,7 @@ beforeEach(async () => {
 })
 
 describe('Bot Protection settings saves', () => {
-  it('saves both keys before enabling Turnstile in one save', async () => {
+  it('saves the endpoint and keys before enabling Cap in one save', async () => {
     const savedOptions: Record<string, string | number | boolean> = {}
     const put = vi.spyOn(api, 'put').mockImplementation(async (_url, body) => {
       const request = body as UpdateOptionRequest
@@ -95,25 +96,50 @@ describe('Bot Protection settings saves', () => {
     const user = userEvent.setup()
     await renderSettings()
     await user.type(
-      screen.getByRole('textbox', { name: 'Site Key' }),
+      screen.getByRole('textbox', { name: 'Cap Endpoint' }),
+      'https://cap.example.com'
+    )
+    await user.type(
+      screen.getByRole('textbox', { name: 'Cap Site Key' }),
       'site-key'
     )
-    await user.type(screen.getByLabelText('Secret Key'), 'secret-key')
-    await user.click(screen.getByRole('switch', { name: 'Enable Turnstile' }))
+    await user.type(screen.getByLabelText('Cap Secret Key'), 'secret-key')
+    await user.click(screen.getByRole('switch', { name: 'Enable Cap' }))
     await user.click(screen.getByRole('button', { name: 'Save Changes' }))
 
-    await waitFor(() => expect(put).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(4))
     expect(
       put.mock.calls.map(([, body]) => (body as UpdateOptionRequest).key)
     ).toEqual([
-      'TurnstileSiteKey',
-      'TurnstileSecretKey',
-      'TurnstileCheckEnabled',
+      'CapEndpoint',
+      'CapSiteKey',
+      'CapSecretKey',
+      'CapCheckEnabled',
     ])
     expect(savedOptions).toEqual({
-      TurnstileSiteKey: 'site-key',
-      TurnstileSecretKey: 'secret-key',
-      TurnstileCheckEnabled: true,
+      CapEndpoint: 'https://cap.example.com',
+      CapSiteKey: 'site-key',
+      CapSecretKey: 'secret-key',
+      CapCheckEnabled: true,
+    })
+  })
+
+  it('leaves a blank secret out of the save when only the endpoint changes', async () => {
+    const put = vi.spyOn(api, 'put').mockImplementation(async () => {
+      return { data: { success: true, message: '' } } as never
+    })
+    const user = userEvent.setup()
+    await renderSettings()
+    await user.type(
+      screen.getByRole('textbox', { name: 'Cap Endpoint' }),
+      'https://cap.example.com'
+    )
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+    expect(put.mock.calls[0][1]).toEqual({
+      key: 'CapEndpoint',
+      value: 'https://cap.example.com',
     })
   })
 })

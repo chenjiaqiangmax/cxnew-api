@@ -54,6 +54,10 @@ const STATUS_RELATED_KEYS = new Set([
   'community_group_setting.qq_group_share_url',
   'community_group_setting.wechat_group_enabled',
   'community_group_setting.wechat_group_qr_code',
+  'CapCheckEnabled',
+  'CapEndpoint',
+  'CapSiteKey',
+  'CapSecretKey',
 ])
 
 export function useUpdateOption() {

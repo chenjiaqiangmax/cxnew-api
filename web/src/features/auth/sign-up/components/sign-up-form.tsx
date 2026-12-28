@@ -30,7 +30,7 @@ import {
   PasswordConfirmationStatus,
   PasswordStrength,
 } from '@/components/password-strength'
-import { Turnstile } from '@/components/turnstile'
+import { CapWidget } from '@/components/cap-widget'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -49,7 +49,7 @@ import { OAuthProviders } from '@/features/auth/components/oauth-providers'
 import { registerFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useEmailVerification } from '@/features/auth/hooks/use-email-verification'
-import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
+import { useCap } from '@/features/auth/hooks/use-cap'
 import {
   getAffiliateCode,
   saveAffiliateCode,
@@ -75,19 +75,19 @@ export function SignUpForm({
 
   const { status } = useStatus()
   const {
-    isTurnstileEnabled,
-    turnstileReady,
-    turnstileWidgetKey,
-    turnstileProps,
-    consumeTurnstileToken,
-  } = useTurnstile()
+    isCapEnabled,
+    capReady,
+    capWidgetKey,
+    capProps,
+    consumeCapToken,
+  } = useCap()
   const { redirectToLogin, handleLoginResult } = useAuthRedirect()
   const {
     isSending: isSendingCode,
     secondsLeft,
     isActive,
     sendCode,
-  } = useEmailVerification(consumeTurnstileToken)
+  } = useEmailVerification(consumeCapToken)
 
   const form = useForm<z.infer<typeof registerFormSchema>>({
     resolver: zodResolver(registerFormSchema),
@@ -177,8 +177,8 @@ export function SignUpForm({
       }
     }
 
-    const turnstileToken = consumeTurnstileToken()
-    if (turnstileToken === null) return
+    const capToken = consumeCapToken()
+    if (capToken === null) return
 
     setIsLoading(true)
     try {
@@ -188,7 +188,7 @@ export function SignUpForm({
         email: data.email || undefined,
         verification_code: verificationCode || undefined,
         aff_code: getAffiliateCode(),
-        turnstile: turnstileToken,
+        turnstile: capToken,
       })
 
       if (res?.success) {
@@ -376,7 +376,7 @@ export function SignUpForm({
                   isSendingCode ||
                   isActive ||
                   !emailValue ||
-                  !turnstileReady
+                  !capReady
                 }
                 onClick={() => void sendCode(emailValue || '')}
               >
@@ -386,10 +386,10 @@ export function SignUpForm({
           </>
         )}
 
-        {/* Turnstile */}
-        {isTurnstileEnabled && (
+        {/* Cap */}
+        {isCapEnabled && (
           <div className='mt-2'>
-            <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
+            <CapWidget key={capWidgetKey} {...capProps} />
           </div>
         )}
       </>
@@ -430,7 +430,7 @@ export function SignUpForm({
               isLoading ||
               isSendingCode ||
               (requiresLegalConsent && !agreedToLegal) ||
-              !turnstileReady
+              !capReady
             }
           >
             {isLoading ? <Loader2 className='h-4 w-4 animate-spin' /> : null}
