@@ -19,8 +19,17 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from 'vitest'
 
+import { getAnnouncementKey } from '@/lib/announcement-key'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
 import { useNotificationStore } from '@/stores/notification-store'
 
@@ -55,13 +64,13 @@ const announcements = [
   {
     id: 7,
     content: 'Scheduled maintenance on Friday',
-    publishDate: '2026-12-29T08:00:00.000Z',
+    publishDate: '2026-01-29T08:00:00.000Z',
     type: 'warning',
     extra: 'Expect brief downtime',
   },
   {
     content: 'New model released without an id',
-    publishDate: '2026-12-28T08:00:00.000Z',
+    publishDate: '2026-01-28T08:00:00.000Z',
     type: 'success',
   },
 ]
@@ -98,21 +107,33 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-describe('AnnouncementsPanel read tracking', () => {
-  test('clicking an announcement with an id marks id key read and opens details', async () => {
+describe('AnnouncementsPanel read tracking and visual states', () => {
+  test('clicking an announcement with an id marks its composite id+hash key read, updates unread indicators, and opens details', async () => {
     const user = userEvent.setup()
     renderPanel()
+
+    expect(
+      document.querySelector('[data-slot="panel-unread-count"]')
+    ).toHaveTextContent('2')
 
     const item = await screen.findByRole('button', {
       name: /Scheduled maintenance on Friday/,
     })
+    expect(item).toHaveAttribute('data-unread', 'true')
+
     await user.click(item)
 
+    const expectedKey = getAnnouncementKey(announcements[0])
+    expect(expectedKey).toMatch(/^id:7:/)
     expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
-      'id:7'
+      expectedKey
     )
+    expect(item).toHaveAttribute('data-unread', 'false')
     expect(
-      screen.getByRole('dialog', { name: 'Announcement Details' })
+      document.querySelector('[data-slot="panel-unread-count"]')
+    ).toHaveTextContent('1')
+    expect(
+      screen.getByRole('dialog', { name: /Announcement Details/ })
     ).toBeInTheDocument()
   })
 
@@ -129,7 +150,24 @@ describe('AnnouncementsPanel read tracking', () => {
     expect(keys).toHaveLength(1)
     expect(keys[0]).toMatch(/^hash:/)
     expect(
-      screen.getByRole('dialog', { name: 'Announcement Details' })
+      screen.getByRole('dialog', { name: /Announcement Details/ })
     ).toBeInTheDocument()
+  })
+
+  test('hides future-scheduled announcements from the overview panel', () => {
+    const future = {
+      id: 50,
+      content: 'Upcoming holiday schedule',
+      publishDate: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      type: 'default',
+    }
+    renderPanel([announcements[0], future])
+
+    expect(
+      screen.getByText('Scheduled maintenance on Friday')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Upcoming holiday schedule')
+    ).not.toBeInTheDocument()
   })
 })

@@ -949,4 +949,9 @@ export const STATIC_I18N_KEYS = [
   'Personal',
   'Normal invoice',
   'Special VAT invoice',
+  // Announcement semantic badge labels.
+  'Ongoing',
+  'Success',
+  'Warning',
+  'Error',
 ] as const

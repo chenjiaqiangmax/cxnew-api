@@ -20,6 +20,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { t } from 'i18next'
 
+import { clearAutoOpenedSignature } from '@/lib/announcement-key'
 import { publishAuthSessionEvent } from '@/lib/auth-session-sync'
 import { hasSessionHint } from '@/lib/session-hint'
 import {
@@ -191,6 +192,9 @@ export function clearAuthentication(
   const sid = useAuthStore.getState().auth.session?.sid
   authEpoch += 1
   useAuthStore.getState().auth.reset(bootstrapState)
+  if (bootstrapState !== 'idle') {
+    clearAutoOpenedSignature()
+  }
   if (synchronizeTabs && sid) {
     publishAuthSessionEvent('signed_out', sid)
   }

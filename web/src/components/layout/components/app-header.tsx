@@ -145,11 +145,16 @@ export function AppHeader({
               open={notifications.popoverOpen}
               onOpenChange={notifications.setPopoverOpen}
               unreadCount={notifications.unreadCount}
+              unreadNoticeCount={notifications.unreadNoticeCount}
+              unreadAnnouncementsCount={notifications.unreadAnnouncementsCount}
+              unreadAnnouncementKeys={notifications.unreadAnnouncementKeys}
               activeTab={notifications.activeTab}
               onTabChange={notifications.setActiveTab}
               notice={notifications.notice}
               announcements={notifications.announcements}
               loading={notifications.loading}
+              noticeLoading={notifications.noticeLoading}
+              announcementsLoading={notifications.announcementsLoading}
             />
           )}
           <LanguageSwitcher />

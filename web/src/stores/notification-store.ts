@@ -35,6 +35,8 @@ interface NotificationState {
   isNoticeClosed: () => boolean
 }
 
+export const MAX_READ_ANNOUNCEMENT_KEYS = 200
+
 /**
  * Notification store for tracking read status of Notice and Announcements
  * Persists to localStorage to maintain state across sessions
@@ -53,11 +55,21 @@ export const useNotificationStore = create<NotificationState>()(
       },
 
       markAnnouncementsRead: (keys: string[]) => {
-        set((state) => ({
-          readAnnouncementKeys: [
-            ...new Set([...state.readAnnouncementKeys, ...keys]),
-          ],
-        }))
+        const validKeys = keys.filter(Boolean)
+        if (validKeys.length === 0) return
+        set((state) => {
+          const incoming = new Set(validKeys)
+          const retained = state.readAnnouncementKeys.filter(
+            (key) => !incoming.has(key)
+          )
+          const merged = [...retained, ...incoming]
+          return {
+            readAnnouncementKeys:
+              merged.length > MAX_READ_ANNOUNCEMENT_KEYS
+                ? merged.slice(-MAX_READ_ANNOUNCEMENT_KEYS)
+                : merged,
+          }
+        })
       },
 
       setClosedUntilDate: (date: string | null) => {

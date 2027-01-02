@@ -18,18 +18,15 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 import { Bell, Megaphone } from 'lucide-react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { EmptyState } from '@/components/empty-state'
+import { LoadingState } from '@/components/loading-state'
 import { RichContent } from '@/components/rich-content'
+import { StatusBadge } from '@/components/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import {
   Popover,
   PopoverContent,
@@ -40,9 +37,16 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { toIntlLocale } from '@/i18n/languages'
+import {
+  getAnnouncementKey,
+  getAnnouncementTypeBadge,
+} from '@/lib/announcement-key'
 import { getAnnouncementColorClass } from '@/lib/colors'
+import { formatTimestampRelative } from '@/lib/format'
 import { formatDateTimeObject } from '@/lib/time'
 import { cn } from '@/lib/utils'
+import { useNotificationStore } from '@/stores/notification-store'
 
 interface AnnouncementItem {
   id?: number | string
@@ -56,210 +60,149 @@ interface NotificationPopoverProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   unreadCount: number
+  unreadNoticeCount?: number
+  unreadAnnouncementsCount?: number
+  unreadAnnouncementKeys?: string[]
   activeTab: 'notice' | 'announcements'
   onTabChange: (tab: 'notice' | 'announcements') => void
   notice: string
   announcements: AnnouncementItem[]
   loading: boolean
+  noticeLoading?: boolean
+  announcementsLoading?: boolean
   className?: string
 }
 
-/**
- * Get relative time string from a date
- */
-function getRelativeTime(publishDate: string | Date, t: TFunction): string {
+function formatTimelineTimestamp(
+  publishDate: string | Date | undefined,
+  locale: Intl.LocalesArgument
+): string {
   if (!publishDate) return ''
 
-  const now = new Date()
-  const pubDate = new Date(publishDate)
-
-  // If invalid date, return original string
-  if (Number.isNaN(pubDate.getTime())) {
+  const parsed =
+    publishDate instanceof Date ? publishDate : new Date(publishDate)
+  const timestamp = parsed.getTime()
+  if (Number.isNaN(timestamp)) {
     return typeof publishDate === 'string' ? publishDate : ''
   }
 
-  const diffMs = now.getTime() - pubDate.getTime()
-  const diffSeconds = Math.floor(diffMs / 1000)
-  const diffMinutes = Math.floor(diffSeconds / 60)
-  const diffHours = Math.floor(diffMinutes / 60)
-  const diffDays = Math.floor(diffHours / 24)
-  const diffWeeks = Math.floor(diffDays / 7)
-  const diffMonths = Math.floor(diffDays / 30)
-  const diffYears = Math.floor(diffDays / 365)
+  const absolute = formatDateTimeObject(parsed)
+  if (timestamp > Date.now()) {
+    return absolute
+  }
 
-  // If future time, show specific date
-  if (diffMs < 0) return formatDateTimeObject(pubDate)
-
-  // Return relative time based on difference
-  if (diffSeconds < 60) return t('Just now')
-  if (diffMinutes < 60) {
-    return diffMinutes === 1
-      ? t('1 minute ago')
-      : t('{{count}} minutes ago', { count: diffMinutes })
-  }
-  if (diffHours < 24) {
-    return diffHours === 1
-      ? t('1 hour ago')
-      : t('{{count}} hours ago', { count: diffHours })
-  }
-  if (diffDays < 7) {
-    return diffDays === 1
-      ? t('1 day ago')
-      : t('{{count}} days ago', { count: diffDays })
-  }
-  if (diffWeeks < 4) {
-    return diffWeeks === 1
-      ? t('1 week ago')
-      : t('{{count}} weeks ago', { count: diffWeeks })
-  }
-  if (diffMonths < 12) {
-    return diffMonths === 1
-      ? t('1 month ago')
-      : t('{{count}} months ago', { count: diffMonths })
-  }
-  if (diffYears < 2) return t('1 year ago')
-
-  // Over 2 years, show specific date
-  return formatDateTimeObject(pubDate)
+  const relative = formatTimestampRelative(timestamp, 'milliseconds', locale)
+  return `${relative} • ${absolute}`
 }
 
-/**
- * Announcement status dot indicator
- */
-function AnnouncementDot({ type }: { type?: string }) {
-  return (
-    <span
-      className={cn(
-        'mt-1.5 inline-block size-2 shrink-0 rounded-full',
-        getAnnouncementColorClass(type)
-      )}
-    />
-  )
-}
-
-function getAnnouncementRenderKey(announcement: AnnouncementItem): string {
-  if (announcement.id !== undefined && announcement.id !== null) {
-    return `id:${announcement.id}`
-  }
-
-  return JSON.stringify({
-    content: announcement.content ?? '',
-    extra: announcement.extra ?? '',
-    publishDate: announcement.publishDate ?? '',
-    type: announcement.type ?? '',
-  })
-}
-
-/**
- * Empty state component
- */
-function EmptyState({
-  icon,
-  title,
-  description,
-}: {
-  icon: React.ReactNode
-  title: string
-  description?: string
-}) {
-  return (
-    <Empty className='min-h-48 border-0 p-4'>
-      <EmptyHeader>
-        <EmptyMedia variant='icon'>{icon}</EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
-        {description ? (
-          <EmptyDescription>{description}</EmptyDescription>
-        ) : null}
-      </EmptyHeader>
-    </Empty>
-  )
-}
-
-/**
- * Notice tab content
- */
-function NoticeContent({
-  notice,
-  loading,
-  t,
-}: {
+function NoticeContent(props: {
   notice: string
   loading: boolean
   t: TFunction
 }) {
-  if (loading) {
-    return (
-      <EmptyState
-        icon={<Bell />}
-        title={t('Loading...')}
-        description={t('Latest platform updates and notices')}
-      />
-    )
+  if (props.loading) {
+    return <LoadingState className="min-h-48"/>
   }
 
-  if (!notice) {
+  if (!props.notice) {
     return (
-      <EmptyState icon={<Bell />} title={t('No announcements at this time')} />
+      <EmptyState
+        icon={Bell}
+        title={props.t('No announcements at this time')}
+        className='min-h-48'
+      />
     )
   }
 
   return (
     <ScrollArea className='h-[min(52vh,28rem)] pr-3'>
-      <RichContent breaks content={notice} />
+      <RichContent breaks content={props.notice} />
     </ScrollArea>
   )
 }
 
-/**
- * Announcements tab content
- */
-function AnnouncementsContent({
-  announcements,
-  loading,
-  t,
-}: {
+function AnnouncementsContent(props: {
   announcements: AnnouncementItem[]
+  unreadKeySet: ReadonlySet<string>
   loading: boolean
+  locale: Intl.LocalesArgument
   t: TFunction
 }) {
-  if (loading) {
+  if (props.loading) {
+    return <LoadingState className="min-h-48"/>
+  }
+
+  if (props.announcements.length === 0) {
     return (
       <EmptyState
-        icon={<Megaphone />}
-        title={t('Loading...')}
-        description={t('Latest platform updates and notices')}
+        icon={Megaphone}
+        title={props.t('No system announcements')}
+        className='min-h-48'
       />
     )
   }
 
-  if (announcements.length === 0) {
-    return (
-      <EmptyState icon={<Megaphone />} title={t('No system announcements')} />
-    )
-  }
-
   return (
-    <ScrollArea className='h-[min(52vh,28rem)] pr-3'>
+    <ScrollArea className="h-[min(52vh,28rem)] pr-3">
       <div className='flex flex-col'>
-        {announcements.map((item, idx) => {
-          const announcementKey = getAnnouncementRenderKey(item)
-          const publishDate = item.publishDate
-            ? new Date(item.publishDate)
-            : null
-          const relativeTime = publishDate
-            ? getRelativeTime(publishDate, t)
-            : ''
-          const absoluteTime = publishDate
-            ? formatDateTimeObject(publishDate)
-            : ''
+        {props.announcements.map((item, idx) => {
+          const announcementKey =
+            getAnnouncementKey(item) || `announcement-${idx}`
+          const isUnread = props.unreadKeySet.has(announcementKey)
+          const typeBadge = getAnnouncementTypeBadge(item.type)
+          const timeText = formatTimelineTimestamp(
+            item.publishDate,
+            props.locale
+          )
 
           return (
             <div key={announcementKey}>
-              <div className='py-3'>
+              <div
+                data-slot='timeline-announcement-item'
+                data-unread={isUnread ? 'true' : 'false'}
+                className={cn(
+                  'py-3 transition-colors',
+                  isUnread && 'bg-primary/[0.04] my-1 rounded-lg px-2.5 py-2.5'
+                )}
+              >
                 <div className='flex items-start gap-3'>
-                  <AnnouncementDot type={item.type} />
-                  <div className='flex min-w-0 flex-1 flex-col gap-2'>
-                    <div className='text-sm'>
+                  <span
+                    className={cn(
+                      'mt-1.5 inline-block size-2 shrink-0 rounded-full',
+                      getAnnouncementColorClass(item.type),
+                      !isUnread && 'opacity-60'
+                    )}
+                    aria-hidden='true'
+                  />
+                  <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                    {typeBadge || isUnread ? (
+                      <div className='flex flex-wrap items-center gap-1.5'>
+                        {typeBadge ? (
+                          <StatusBadge
+                            label={props.t(typeBadge.labelKey)}
+                            variant={typeBadge.variant}
+                            size='sm'
+                            copyable={false}
+                            className='h-5 px-2 text-xs'
+                          />
+                        ) : null}
+                        {isUnread ? (
+                          <Badge
+                            variant='secondary'
+                            className='h-4 px-1.5 text-[10px] font-medium'
+                          >
+                            {props.t('Unread')}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    <div
+                      className={cn(
+                        'text-sm',
+                        isUnread ? 'text-foreground' : 'text-foreground/90'
+                      )}
+                    >
                       <RichContent breaks content={item.content || ''} />
                     </div>
 
@@ -269,16 +212,15 @@ function AnnouncementsContent({
                       </div>
                     ) : null}
 
-                    {absoluteTime ? (
-                      <div className='text-muted-foreground text-xs'>
-                        {relativeTime ? `${relativeTime} • ` : null}
-                        {absoluteTime}
+                    {timeText ? (
+                      <div className='text-muted-foreground text-xs tabular-nums'>
+                        {timeText}
                       </div>
                     ) : null}
                   </div>
                 </div>
               </div>
-              {idx < announcements.length - 1 ? <Separator /> : null}
+              {idx < props.announcements.length - 1 ? <Separator/> : null}
             </div>
           )
         })}
@@ -290,37 +232,48 @@ function AnnouncementsContent({
 /**
  * Notification popover with Notice and Announcements tabs
  */
-export function NotificationPopover({
-  open,
-  onOpenChange,
-  unreadCount,
-  activeTab,
-  onTabChange,
-  notice,
-  announcements,
-  loading,
-  className,
-}: NotificationPopoverProps) {
-  const { t } = useTranslation()
+export function NotificationPopover(props: NotificationPopoverProps) {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const readAnnouncementKeys = useNotificationStore(
+    (state) => state.readAnnouncementKeys
+  )
+
+  const unreadKeySet = useMemo(() => {
+    const readSet = new Set(readAnnouncementKeys)
+    const result = new Set<string>(props.unreadAnnouncementKeys ?? [])
+    for (const item of props.announcements) {
+      const key = getAnnouncementKey(item)
+      if (key && !readSet.has(key)) {
+        result.add(key)
+      }
+    }
+    return result
+  }, [props.announcements, props.unreadAnnouncementKeys, readAnnouncementKeys])
+
+  const noticeBadgeCount = props.unreadNoticeCount ?? 0
+  const announcementsBadgeCount = props.unreadAnnouncementsCount ?? 0
+
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={props.open} onOpenChange={props.onOpenChange}>
       <PopoverTrigger
         render={
           <Button
+            type='button'
             variant='ghost'
             size='icon'
-            className={cn('relative size-9', className)}
+            className={cn('relative size-9', props.className)}
             aria-label={t('Notifications')}
           />
         }
       >
-        <Bell className='size-[1.2rem]' />
-        {unreadCount > 0 ? (
+        <Bell className="size-[1.2rem]"/>
+        {props.unreadCount > 0 ? (
           <Badge
             variant='destructive'
             className='absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px] font-semibold tabular-nums'
           >
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {props.unreadCount > 99 ? '99+' : props.unreadCount}
           </Badge>
         ) : null}
       </PopoverTrigger>
@@ -330,7 +283,7 @@ export function NotificationPopover({
         sideOffset={8}
         className='w-[min(26rem,calc(100vw-1rem))] gap-3 p-3'
       >
-        <PopoverHeader className='gap-1 px-1'>
+        <PopoverHeader className="gap-1 px-1">
           <PopoverTitle>{t('System Announcements')}</PopoverTitle>
           <p className='text-muted-foreground text-xs'>
             {t('Latest platform updates and notices')}
@@ -338,35 +291,63 @@ export function NotificationPopover({
         </PopoverHeader>
 
         <Tabs
-          value={activeTab}
-          onValueChange={onTabChange as (value: string) => void}
+          value={props.activeTab}
+          onValueChange={props.onTabChange as (value: string) => void}
         >
-          <TabsList className='grid w-full grid-cols-2'>
-            <TabsTrigger value='notice' className='gap-1.5'>
-              <Bell className='size-3.5' />
-              {t('Notice')}
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger className="gap-1.5" value="notice">
+              <Bell className="size-3.5"/>
+              <span>{t('Notice')}</span>
+              {noticeBadgeCount > 0 ? (
+                <span
+                  className='bg-destructive inline-block size-1.5 shrink-0 rounded-full'
+                  data-slot='notice-tab-unread-dot'
+                  aria-hidden='true'
+                />
+              ) : null}
             </TabsTrigger>
-            <TabsTrigger value='announcements' className='gap-1.5'>
-              <Megaphone className='size-3.5' />
-              {t('Timeline')}
+            <TabsTrigger className="gap-1.5" value="announcements">
+              <Megaphone className="size-3.5"/>
+              <span>{t('Timeline')}</span>
+              {announcementsBadgeCount > 0 ? (
+                <Badge
+                  variant='secondary'
+                  className='h-4 min-w-4 px-1 text-[10px] font-medium tabular-nums'
+                  data-slot='announcements-tab-unread-count'
+                >
+                  {announcementsBadgeCount > 99
+                    ? '99+'
+                    : announcementsBadgeCount}
+                </Badge>
+              ) : null}
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value='notice' className='mt-2'>
-            <NoticeContent notice={notice} loading={loading} t={t} />
+          <TabsContent className="mt-2" value="notice">
+            <NoticeContent
+              notice={props.notice}
+              loading={props.noticeLoading ?? props.loading}
+              t={t}
+            />
           </TabsContent>
 
-          <TabsContent value='announcements' className='mt-2'>
+          <TabsContent className="mt-2" value="announcements">
             <AnnouncementsContent
-              announcements={announcements}
-              loading={loading}
+              announcements={props.announcements}
+              unreadKeySet={unreadKeySet}
+              loading={props.announcementsLoading ?? props.loading}
+              locale={locale}
               t={t}
             />
           </TabsContent>
         </Tabs>
 
         <div className='flex justify-end'>
-          <Button size='sm' onClick={() => onOpenChange(false)}>
+          <Button
+            type='button'
+            size='sm'
+            onClick={() => props.onOpenChange(false)}
+          >
             {t('Close')}
           </Button>
         </div>

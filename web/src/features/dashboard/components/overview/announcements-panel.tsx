@@ -17,16 +17,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Megaphone } from 'lucide-react'
-import { memo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { StatusBadge } from '@/components/status-badge'
+import { Badge } from '@/components/ui/badge'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAnnouncements } from '@/features/dashboard/hooks/use-status-data'
 import { getPreviewText } from '@/features/dashboard/lib'
 import type { AnnouncementItem } from '@/features/dashboard/types'
+import {
+  getAnnouncementKey,
+  getAnnouncementTypeBadge,
+} from '@/lib/announcement-key'
 import { getAnnouncementColorClass } from '@/lib/colors'
-import { getAnnouncementKey } from '@/lib/announcement-key'
 import { formatDateTimeObject } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useNotificationStore } from '@/stores/notification-store'
@@ -36,13 +41,16 @@ import { AnnouncementDetailModal } from './announcement-detail-dialog'
 
 const AnnouncementStatusDot = memo(function AnnouncementStatusDot(props: {
   type?: string
+  unread: boolean
 }) {
   return (
     <span
       className={cn(
-        'mt-1.5 inline-block size-2 shrink-0 rounded-full',
-        getAnnouncementColorClass(props.type)
+        'mt-1.5 inline-block size-2 shrink-0 rounded-full transition-opacity',
+        getAnnouncementColorClass(props.type),
+        !props.unread && 'opacity-55'
       )}
+      aria-hidden='true'
     />
   )
 })
@@ -50,12 +58,26 @@ const AnnouncementStatusDot = memo(function AnnouncementStatusDot(props: {
 export function AnnouncementsPanel() {
   const { t } = useTranslation()
   const { items: list, loading } = useAnnouncements()
+  const readAnnouncementKeys = useNotificationStore(
+    (state) => state.readAnnouncementKeys
+  )
   const markAnnouncementsRead = useNotificationStore(
     (state) => state.markAnnouncementsRead
   )
   const [selectedAnnouncement, setSelectedAnnouncement] =
     useState<AnnouncementItem | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+
+  const readKeySet = useMemo(
+    () => new Set(readAnnouncementKeys),
+    [readAnnouncementKeys]
+  )
+
+  const unreadCount = useMemo(
+    () =>
+      list.filter((item) => !readKeySet.has(getAnnouncementKey(item))).length,
+    [list, readKeySet]
+  )
 
   const handleAnnouncementClick = (item: AnnouncementItem) => {
     markAnnouncementsRead([getAnnouncementKey(item)])
@@ -67,10 +89,19 @@ export function AnnouncementsPanel() {
     <PanelWrapper
       title={
         <span className='flex items-center gap-2'>
-          <IconBadge tone='warning' size='sm'>
-            <Megaphone />
+          <IconBadge size="sm" tone="warning">
+            <Megaphone/>
           </IconBadge>
-          {t('Announcements')}
+          <span>{t('Announcements')}</span>
+          {unreadCount > 0 ? (
+            <Badge
+              variant='secondary'
+              className='h-5 min-w-5 px-1.5 text-xs font-medium tabular-nums'
+              data-slot='panel-unread-count'
+            >
+              {unreadCount}
+            </Badge>
+          ) : null}
         </span>
       }
       description={t('Latest platform updates and notices')}
@@ -80,33 +111,67 @@ export function AnnouncementsPanel() {
       height='h-72'
       contentClassName='p-0'
     >
-      <ScrollArea className='h-72'>
+      <ScrollArea className="h-72">
         <div>
           {list.map((item: AnnouncementItem, idx: number) => {
-            const key = item.id ?? `announcement-${idx}`
+            const announcementKey =
+              getAnnouncementKey(item) || `announcement-${idx}`
+            const isUnread = !readKeySet.has(announcementKey)
+            const typeBadge = getAnnouncementTypeBadge(item.type)
+
             return (
               <button
-                key={key}
+                key={announcementKey}
                 type='button'
+                data-unread={isUnread ? 'true' : 'false'}
                 onClick={() => handleAnnouncementClick(item)}
                 className={cn(
                   'group hover:bg-muted/40 w-full px-3 py-3 text-left transition-colors sm:px-5 sm:py-3.5',
+                  isUnread && 'bg-primary/[0.025]',
                   idx < list.length - 1 && 'border-border/60 border-b'
                 )}
               >
                 <div className='flex items-start gap-2.5'>
-                  <AnnouncementStatusDot type={item.type} />
+                  <AnnouncementStatusDot type={item.type} unread={isUnread} />
                   <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                    <p className='line-clamp-1 text-sm font-medium'>
-                      {getPreviewText(item.content)}
-                    </p>
-                    <div className='flex items-center justify-between'>
-                      {item.publishDate && (
-                        <time className='text-muted-foreground/60 text-xs'>
-                          {formatDateTimeObject(new Date(item.publishDate))}
-                        </time>
-                      )}
-                      <span className='text-muted-foreground/40 text-xs opacity-0 transition-opacity group-hover:opacity-100'>
+                    <div className='flex min-w-0 items-center gap-2'>
+                      <p
+                        className={cn(
+                          'min-w-0 flex-1 line-clamp-1 text-sm',
+                          isUnread
+                            ? 'text-foreground font-semibold'
+                            : 'text-muted-foreground font-normal'
+                        )}
+                      >
+                        {getPreviewText(item.content)}
+                      </p>
+                      {isUnread ? (
+                        <Badge
+                          variant='secondary'
+                          className='h-4 shrink-0 px-1.5 text-[10px] font-medium'
+                        >
+                          {t('Unread')}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <div className='flex items-center justify-between gap-2'>
+                      <div className='flex min-w-0 items-center gap-2'>
+                        {typeBadge ? (
+                          <StatusBadge
+                            label={t(typeBadge.labelKey)}
+                            variant={typeBadge.variant}
+                            size='sm'
+                            copyable={false}
+                            className='h-4 px-1.5 text-[11px]'
+                          />
+                        ) : null}
+                        {item.publishDate ? (
+                          <time className='text-muted-foreground/60 truncate text-xs tabular-nums'>
+                            {formatDateTimeObject(new Date(item.publishDate))}
+                          </time>
+                        ) : null}
+                      </div>
+                      <span className='text-muted-foreground/40 shrink-0 text-xs opacity-0 transition-opacity group-hover:opacity-100'>
                         {t('Click for details')}
                       </span>
                     </div>

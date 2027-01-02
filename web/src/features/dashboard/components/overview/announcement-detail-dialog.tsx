@@ -20,7 +20,9 @@ import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { RichContent } from '@/components/rich-content'
+import { StatusBadge } from '@/components/status-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { getAnnouncementTypeBadge } from '@/lib/announcement-key'
 import { formatDateTimeObject } from '@/lib/time'
 
 interface AnnouncementDetailModalProps {
@@ -29,23 +31,36 @@ interface AnnouncementDetailModalProps {
   announcement: {
     title?: string
     content?: string
+    type?: string
     tag?: string
     publishDate?: string
     extra?: string
   } | null
 }
 
-export function AnnouncementDetailModal({
-  open,
-  onOpenChange,
-  announcement,
-}: AnnouncementDetailModalProps) {
+export function AnnouncementDetailModal(props: AnnouncementDetailModalProps) {
   const { t } = useTranslation()
+  const announcement = props.announcement
+  const typeBadge = getAnnouncementTypeBadge(announcement?.type)
+
   return (
     <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t('Announcement Details')}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      title={
+        <span className='flex items-center gap-2'>
+          <span>{t('Announcement Details')}</span>
+          {typeBadge ? (
+            <StatusBadge
+              label={t(typeBadge.labelKey)}
+              variant={typeBadge.variant}
+              size='sm'
+              copyable={false}
+              className='h-5 px-2 text-xs'
+            />
+          ) : null}
+        </span>
+      }
       description={
         announcement?.publishDate
           ? `${t('Published:')} ${formatDateTimeObject(new Date(announcement.publishDate))}`
@@ -53,17 +68,17 @@ export function AnnouncementDetailModal({
       }
       contentClassName='sm:max-w-lg'
       contentHeight='auto'
-      bodyClassName='space-y-4'
+      bodyClassName='flex flex-col gap-4'
     >
       <ScrollArea className='max-h-[min(58vh,520px)] pr-4'>
-        <div className='space-y-4'>
-          {announcement?.content && (
+        <div className='flex flex-col gap-4'>
+          {announcement?.content ? (
             <div>
               <h4 className='mb-2 font-medium'>{t('Content')}</h4>
               <RichContent breaks content={announcement.content} />
             </div>
-          )}
-          {announcement?.extra && (
+          ) : null}
+          {announcement?.extra ? (
             <div>
               <h4 className='mb-2 font-medium'>
                 {t('Additional Information')}
@@ -74,7 +89,7 @@ export function AnnouncementDetailModal({
                 className='text-muted-foreground'
               />
             </div>
-          )}
+          ) : null}
         </div>
       </ScrollArea>
     </Dialog>

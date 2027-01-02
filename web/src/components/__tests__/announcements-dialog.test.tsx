@@ -17,13 +17,30 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { getAnnouncementKey } from '@/lib/announcement-key'
-import { STATUS_QUERY_KEY } from '@/lib/status-query'
-import { useNotificationStore } from '@/stores/notification-store'
+import { useNotifications } from '@/hooks/use-notifications'
+import {
+  getAnnouncementKey,
+  sortAnnouncementsByPublishDateDesc,
+} from '@/lib/announcement-key'
+import * as api from '@/lib/api'
+import { clearAuthenticatedClientState } from '@/lib/auth-session'
+import { STATUS_QUERY_KEY, STATUS_STORAGE_KEY } from '@/lib/status-query'
+import {
+  MAX_READ_ANNOUNCEMENT_KEYS,
+  useNotificationStore,
+} from '@/stores/notification-store'
 
 import {
   AnnouncementsDialog,
@@ -33,14 +50,20 @@ import {
 const withId = {
   id: 7,
   content: 'Scheduled maintenance on Friday',
-  publishDate: '2026-12-29T08:00:00.000Z',
+  publishDate: '2026-01-29T08:00:00.000Z',
   type: 'warning',
   extra: 'Expect brief downtime',
 }
 const withoutId = {
   content: 'New model released without an id',
-  publishDate: '2026-12-28T08:00:00.000Z',
+  publishDate: '2026-01-28T08:00:00.000Z',
   type: 'success',
+}
+const oldest = {
+  id: 9,
+  content: 'Older security advisory',
+  publishDate: '2026-01-27T08:00:00.000Z',
+  type: 'default',
 }
 
 function resetNotificationStore() {
@@ -55,7 +78,8 @@ function renderConnected(
   announcements: Record<string, unknown>[] = [withId, withoutId],
   client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  })
+  }),
+  extra?: ReactNode
 ) {
   client.setQueryData(STATUS_QUERY_KEY, {
     announcements_enabled: true,
@@ -67,6 +91,7 @@ function renderConnected(
     ...render(
       <QueryClientProvider client={client}>
         <AnnouncementsDialog />
+        {extra}
       </QueryClientProvider>
     ),
   }
@@ -89,6 +114,76 @@ function renderContent(
   )
 }
 
+function UnreadProbe() {
+  const notifications = useNotifications()
+  return (
+    <span data-testid='unread-probe'>{notifications.unreadCount}</span>
+  )
+}
+
+/**
+ * Simulates a scrollable dialog body in jsdom: each announcement item is
+ * `itemHeight` tall, the viewport is `viewportHeight` tall, and item rects
+ * shift by the scroll container's `scrollTop`.
+ */
+function mockOverflowLayout(
+  itemHeight = 100,
+  viewportHeight = 100
+): void {
+  const originalRect = Element.prototype.getBoundingClientRect
+
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(
+    function (this: Element) {
+      if (this.classList.contains('overflow-y-auto')) {
+        return (
+          this.querySelectorAll('[data-slot="announcement-item"]').length *
+          itemHeight
+        )
+      }
+      return 0
+    }
+  )
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(
+    function (this: Element) {
+      if (this.classList.contains('overflow-y-auto')) return viewportHeight
+      return 0
+    }
+  )
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: Element) {
+      if (this.classList.contains('overflow-y-auto')) {
+        return new DOMRect(0, 0, 400, viewportHeight)
+      }
+      if (this.getAttribute('data-slot') === 'announcement-item') {
+        const parent = this.parentElement
+        const siblings = parent
+          ? [...parent.querySelectorAll('[data-slot="announcement-item"]')]
+          : []
+        const index = Math.max(0, siblings.indexOf(this))
+        const scrollEl = this.closest('.overflow-y-auto') as HTMLElement | null
+        const scrollTop = scrollEl?.scrollTop ?? 0
+        return new DOMRect(
+          0,
+          index * itemHeight - scrollTop,
+          400,
+          itemHeight
+        )
+      }
+      return originalRect.call(this)
+    }
+  )
+}
+
+function scrollDialogTo(dialog: HTMLElement, scrollTop: number): void {
+  const scrollEl = dialog.querySelector('.overflow-y-auto') as HTMLElement
+  Object.defineProperty(scrollEl, 'scrollTop', {
+    configurable: true,
+    writable: true,
+    value: scrollTop,
+  })
+  fireEvent.scroll(scrollEl)
+}
+
 beforeEach(() => {
   window.localStorage.clear()
   window.sessionStorage.clear()
@@ -96,35 +191,78 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   cleanup()
   resetNotificationStore()
   window.localStorage.clear()
   window.sessionStorage.clear()
 })
 
-describe('AnnouncementsDialog auto-open', () => {
-  test('opens automatically for unread announcements without marking them read yet', async () => {
-    renderConnected()
+describe('AnnouncementsDialog auto-open and read tracking', () => {
+  test('opens automatically in reverse chronological order and marks only initially visible announcements read', async () => {
+    mockOverflowLayout()
+    renderConnected([withoutId, withId, oldest])
 
     const dialog = await screen.findByRole('dialog', {
-      name: 'System Announcements',
+      name: /System Announcements/,
     })
-    expect(dialog).toBeInTheDocument()
-    expect(
-      dialog.querySelectorAll('[data-slot="announcement-item"]')
-    ).toHaveLength(2)
-    expect(
-      screen.getByText('Scheduled maintenance on Friday')
-    ).toBeInTheDocument()
-    expect(screen.getByText('New model released without an id')).toBeVisible()
+    const items = [
+      ...dialog.querySelectorAll('[data-slot="announcement-item"]'),
+    ]
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent('Scheduled maintenance on Friday')
+    expect(items[1]).toHaveTextContent('New model released without an id')
+    expect(items[2]).toHaveTextContent('Older security advisory')
+    expect(screen.getByText('Warning')).toBeVisible()
+    expect(screen.getByText('Success')).toBeVisible()
     expect(screen.getByText('Expect brief downtime')).toBeVisible()
-    expect(useNotificationStore.getState().readAnnouncementKeys).toEqual([])
+
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
+    const keys = useNotificationStore.getState().readAnnouncementKeys
+    expect(keys).not.toContain(getAnnouncementKey(withoutId))
+    expect(keys).not.toContain(getAnnouncementKey(oldest))
+    await waitFor(() => {
+      expect(
+        dialog.querySelector('[data-slot="announcement-unread-count"]')
+      ).toHaveTextContent('2')
+    })
   })
 
-  test('clicking Got it marks all shown announcements read and closes', async () => {
+  test('when no announcement content overflows, all rendered announcements are treated as seen and marked read', async () => {
+    renderConnected([withId, withoutId])
+
+    await screen.findByRole('dialog', {
+      name: /System Announcements/,
+    })
+    await waitFor(() => {
+      const keys = useNotificationStore.getState().readAnnouncementKeys
+      expect(keys).toContain(getAnnouncementKey(withId))
+      expect(keys).toContain(getAnnouncementKey(withoutId))
+    })
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-slot="announcement-unread-count"]')
+      ).toBeNull()
+    })
+  })
+
+  test('clicking Got it closes and leaves off-screen announcements unread', async () => {
+    mockOverflowLayout()
     const user = userEvent.setup()
     renderConnected()
-    await screen.findByRole('dialog', { name: 'System Announcements' })
+
+    await screen.findByRole('dialog', {
+      name: /System Announcements/,
+    })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
 
     await user.click(screen.getByRole('button', { name: 'Got it' }))
 
@@ -132,16 +270,21 @@ describe('AnnouncementsDialog auto-open', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
     const keys = useNotificationStore.getState().readAnnouncementKeys
-    expect(keys).toContain('id:7')
-    expect(keys).toContain(getAnnouncementKey(withoutId))
-    expect(keys.find((key) => key.startsWith('hash:'))).toBeDefined()
+    expect(keys).toContain(getAnnouncementKey(withId))
+    expect(keys).not.toContain(getAnnouncementKey(withoutId))
   })
 
-  test('closing via the top-right close button also marks read', async () => {
+  test('closing via the top-right close button does not mark off-screen announcements read', async () => {
+    mockOverflowLayout()
     const user = userEvent.setup()
     renderConnected()
     const dialog = await screen.findByRole('dialog', {
-      name: 'System Announcements',
+      name: /System Announcements/,
+    })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
     })
     const closeButton = dialog.querySelector(
       '[data-slot="dialog-close"]'
@@ -151,42 +294,286 @@ describe('AnnouncementsDialog auto-open', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
-      'id:7'
+    const keys = useNotificationStore.getState().readAnnouncementKeys
+    expect(keys).toContain(getAnnouncementKey(withId))
+    expect(keys).not.toContain(getAnnouncementKey(withoutId))
+  })
+
+  test('closing via Escape does not mark off-screen announcements read', async () => {
+    mockOverflowLayout()
+    const user = userEvent.setup()
+    renderConnected()
+    await screen.findByRole('dialog', { name: /System Announcements/ })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    const keys = useNotificationStore.getState().readAnnouncementKeys
+    expect(keys).toContain(getAnnouncementKey(withId))
+    expect(keys).not.toContain(getAnnouncementKey(withoutId))
+  })
+
+  test('marks announcements read only as each scrolls into the visible viewport area', async () => {
+    mockOverflowLayout()
+    renderConnected([withId, withoutId, oldest])
+
+    const dialog = await screen.findByRole('dialog', {
+      name: /System Announcements/,
+    })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
+    expect(useNotificationStore.getState().readAnnouncementKeys).not.toContain(
+      getAnnouncementKey(withoutId)
+    )
+    expect(useNotificationStore.getState().readAnnouncementKeys).not.toContain(
+      getAnnouncementKey(oldest)
+    )
+
+    scrollDialogTo(dialog, 100)
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withoutId)
+      )
+    })
+    expect(useNotificationStore.getState().readAnnouncementKeys).not.toContain(
+      getAnnouncementKey(oldest)
+    )
+
+    scrollDialogTo(dialog, 200)
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(oldest)
+      )
+    })
+  })
+
+  test('updates the dialog unread badge and notification unread count in real time as items are seen', async () => {
+    mockOverflowLayout()
+    renderConnected([withId, withoutId, oldest], undefined, <UnreadProbe />)
+
+    const dialog = await screen.findByRole('dialog', {
+      name: /System Announcements/,
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId('unread-probe')).toHaveTextContent('2')
+    })
+    expect(
+      dialog.querySelector('[data-slot="announcement-unread-count"]')
+    ).toHaveTextContent('2')
+
+    scrollDialogTo(dialog, 100)
+    await waitFor(() => {
+      expect(screen.getByTestId('unread-probe')).toHaveTextContent('1')
+    })
+    expect(
+      dialog.querySelector('[data-slot="announcement-unread-count"]')
+    ).toHaveTextContent('1')
+
+    scrollDialogTo(dialog, 200)
+    await waitFor(() => {
+      expect(screen.getByTestId('unread-probe')).toHaveTextContent('0')
+    })
+    expect(
+      dialog.querySelector('[data-slot="announcement-unread-count"]')
+    ).toBeNull()
+  })
+
+  test('editing an existing announcement with the same id yields a new key and re-opens', async () => {
+    useNotificationStore.setState({
+      readAnnouncementKeys: [getAnnouncementKey(withId)],
+    })
+    const { unmount } = renderConnected([withId])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    unmount()
+
+    const editedSameId = {
+      ...withId,
+      content: 'Scheduled maintenance moved to Saturday',
+    }
+    expect(getAnnouncementKey(editedSameId)).not.toBe(
+      getAnnouncementKey(withId)
+    )
+    expect(getAnnouncementKey(editedSameId)).toMatch(/^id:7:/)
+
+    renderConnected([editedSameId])
+    const dialog = await screen.findByRole('dialog', {
+      name: /System Announcements/,
+    })
+    expect(dialog).toBeInTheDocument()
+    expect(
+      screen.getByText('Scheduled maintenance moved to Saturday')
+    ).toBeVisible()
+  })
+
+  test('a content edit to an id-less announcement also yields a new key', () => {
+    const edited = { ...withoutId, content: 'Edited content without an id' }
+    expect(getAnnouncementKey(edited)).not.toBe(
+      getAnnouncementKey(withoutId)
     )
   })
 
-  test('remounting while still open does not auto-open again in the same session', async () => {
-    const { client, unmount } = renderConnected()
-    await screen.findByRole('dialog', { name: 'System Announcements' })
-    unmount()
-
-    // Unread keys are still empty (nothing was closed), so only the session
-    // signature prevents the second prompt.
-    expect(useNotificationStore.getState().readAnnouncementKeys).toEqual([])
-    renderConnected([withId, withoutId], client)
+  test('filters out announcements scheduled in the future so they do not prompt early', () => {
+    const futureAnnouncement = {
+      id: 99,
+      content: 'Scheduled for tomorrow',
+      publishDate: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      type: 'ongoing',
+    }
+    renderConnected([futureAnnouncement])
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('after closing, a fresh mount does not open again', async () => {
+  test('waits for fresh status instead of prompting from stale localStorage placeholderData', async () => {
+    window.localStorage.setItem(
+      STATUS_STORAGE_KEY,
+      JSON.stringify({
+        announcements_enabled: true,
+        announcements: [withId],
+      })
+    )
+
+    let resolveStatus!: (value: Record<string, unknown>) => void
+    vi.spyOn(api, 'getStatus').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveStatus = resolve as (value: Record<string, unknown>) => void
+        }) as ReturnType<typeof api.getStatus>
+    )
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    client.setQueryData(['notice'], { success: true, data: '' })
+
+    render(
+      <QueryClientProvider client={client}>
+        <AnnouncementsDialog />
+      </QueryClientProvider>
+    )
+
+    // Stale cached snapshot is exposed as placeholderData while in-flight; must not open.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await act(async () => {
+      resolveStatus({
+        announcements_enabled: true,
+        announcements: [],
+      })
+    })
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('does not block auto-open while the separate notice endpoint is still pending', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    client.setQueryData(STATUS_QUERY_KEY, {
+      announcements_enabled: true,
+      announcements: [withId],
+    })
+    client.setQueryDefaults(['notice'], {
+      queryFn: () => new Promise(() => undefined),
+    })
+
+    render(
+      <QueryClientProvider client={client}>
+        <AnnouncementsDialog />
+      </QueryClientProvider>
+    )
+
+    expect(
+      await screen.findByRole('dialog', { name: /System Announcements/ })
+    ).toBeInTheDocument()
+  })
+
+  test('remounting while still open does not auto-open again in the same session, until sign-out clears the marker', async () => {
+    mockOverflowLayout()
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const first = renderConnected([withId, withoutId], client)
+    await screen.findByRole('dialog', { name: /System Announcements/ })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
+    expect(useNotificationStore.getState().readAnnouncementKeys).not.toContain(
+      getAnnouncementKey(withoutId)
+    )
+    first.unmount()
+
+    const second = renderConnected([withId, withoutId], client)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    second.unmount()
+
+    clearAuthenticatedClientState(client, false)
+    renderConnected([withId, withoutId], client)
+    expect(
+      await screen.findByRole('dialog', { name: /System Announcements/ })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('New model released without an id')
+    ).toBeVisible()
+  })
+
+  test('closing with residual unread does not immediately reopen in the same mount, but a fresh mount prompts again for the remainder', async () => {
+    mockOverflowLayout()
     const user = userEvent.setup()
-    const { client, unmount } = renderConnected()
-    await screen.findByRole('dialog', { name: 'System Announcements' })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const first = renderConnected([withId, withoutId], client)
+    await screen.findByRole('dialog', { name: /System Announcements/ })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
+
     await user.click(screen.getByRole('button', { name: 'Got it' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    unmount()
+    expect(useNotificationStore.getState().readAnnouncementKeys).not.toContain(
+      getAnnouncementKey(withoutId)
+    )
+    await act(async () => undefined)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    first.unmount()
 
     renderConnected([withId, withoutId], client)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', {
+      name: /System Announcements/,
+    })
+    expect(dialog).toBeInTheDocument()
+    expect(
+      screen.getByText('New model released without an id')
+    ).toBeVisible()
   })
 
-  test('clicking Don\'t show again today stores today closure and marks read', async () => {
+  test("clicking Don't show again today stores today closure and marks only visible announcements read", async () => {
+    mockOverflowLayout()
     const user = userEvent.setup()
     renderConnected()
-    await screen.findByRole('dialog', { name: 'System Announcements' })
+    await screen.findByRole('dialog', { name: /System Announcements/ })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
 
     await user.click(
       screen.getByRole('button', { name: "Don't show again today" })
@@ -199,29 +586,80 @@ describe('AnnouncementsDialog auto-open', () => {
       new Date().toDateString()
     )
     const keys = useNotificationStore.getState().readAnnouncementKeys
-    expect(keys).toContain('id:7')
-    expect(keys).toContain(getAnnouncementKey(withoutId))
+    expect(keys).toContain(getAnnouncementKey(withId))
+    expect(keys).not.toContain(getAnnouncementKey(withoutId))
   })
 
-  test('stays closed for the rest of the day even when a new announcement arrives', async () => {
+  test('keeps the same unseen batch closed for today after remount, but a newly published announcement prompts again', async () => {
+    mockOverflowLayout()
     const user = userEvent.setup()
-    const { client, unmount } = renderConnected()
-    await screen.findByRole('dialog', { name: 'System Announcements' })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const first = renderConnected([withId, withoutId], client)
+    await screen.findByRole('dialog', { name: /System Announcements/ })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
     await user.click(
       screen.getByRole('button', { name: "Don't show again today" })
     )
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    unmount()
+    first.unmount()
+
+    const sameBatch = renderConnected([withId, withoutId], client)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    sameBatch.unmount()
 
     const newer = {
-      ...withoutId,
+      id: 10,
       content: 'Another announcement later today',
+      publishDate: '2026-01-30T08:00:00.000Z',
+      type: 'ongoing',
     }
     renderConnected([withId, withoutId, newer], client)
+    expect(
+      await screen.findByRole('dialog', { name: /System Announcements/ })
+    ).toBeInTheDocument()
+    expect(screen.getByText('Another announcement later today')).toBeVisible()
+  })
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  test("keeps the dismissed batch closed today, but editing an announcement prompts again", async () => {
+    mockOverflowLayout()
+    const user = userEvent.setup()
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const first = renderConnected([withId, withoutId], client)
+    await screen.findByRole('dialog', { name: /System Announcements/ })
+    await waitFor(() => {
+      expect(useNotificationStore.getState().readAnnouncementKeys).toContain(
+        getAnnouncementKey(withId)
+      )
+    })
+    await user.click(
+      screen.getByRole('button', { name: "Don't show again today" })
+    )
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    first.unmount()
+
+    const edited = {
+      ...withoutId,
+      content: 'New model released (updated notice)',
+    }
+    renderConnected([withId, edited], client)
+    expect(
+      await screen.findByRole('dialog', { name: /System Announcements/ })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('New model released (updated notice)')
+    ).toBeVisible()
   })
 
   test('a closure dated another day does not block auto-open', async () => {
@@ -229,11 +667,11 @@ describe('AnnouncementsDialog auto-open', () => {
     renderConnected()
 
     expect(
-      await screen.findByRole('dialog', { name: 'System Announcements' })
+      await screen.findByRole('dialog', { name: /System Announcements/ })
     ).toBeInTheDocument()
   })
 
-  test('does not open when announcements are disabled or all read', async () => {
+  test('does not open when announcements are disabled or all read', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -257,12 +695,78 @@ describe('AnnouncementsDialog auto-open', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('a content edit to an id-less announcement yields a new key and re-opens', () => {
-    const edited = { ...withoutId, content: 'Edited content without an id' }
-    expect(getAnnouncementKey(edited)).not.toBe(
-      getAnnouncementKey(withoutId)
+  test('keeps the snapshotted batch rendered while open even if external actions mark items read mid-read', async () => {
+    mockOverflowLayout()
+    renderConnected()
+    const dialog = await screen.findByRole('dialog', {
+      name: /System Announcements/,
+    })
+    expect(
+      dialog.querySelectorAll('[data-slot="announcement-item"]')
+    ).toHaveLength(2)
+
+    act(() => {
+      useNotificationStore.getState().markAnnouncementsRead([
+        getAnnouncementKey(withId),
+        getAnnouncementKey(withoutId),
+      ])
+    })
+
+    expect(
+      dialog.querySelectorAll('[data-slot="announcement-item"]')
+    ).toHaveLength(2)
+    expect(
+      screen.queryByText('No unread announcements')
+    ).not.toBeInTheDocument()
+  })
+
+  test('sorts unread announcements by publishDate descending (newest first) regardless of input order', async () => {
+    const older = {
+      id: 1,
+      content: 'Older announcement',
+      publishDate: '2026-01-20T08:00:00.000Z',
+      type: 'default',
+    }
+    const newest = {
+      id: 2,
+      content: 'Newest announcement',
+      publishDate: '2026-01-30T08:00:00.000Z',
+      type: 'success',
+    }
+    const middle = {
+      id: 3,
+      content: 'Middle announcement',
+      publishDate: '2026-01-25T08:00:00.000Z',
+      type: 'warning',
+    }
+    expect(sortAnnouncementsByPublishDateDesc([older, newest, middle])).toEqual(
+      [newest, middle, older]
     )
-    expect(getAnnouncementKey(withId)).toBe('id:7')
+
+    renderConnected([older, newest, middle])
+    const dialog = await screen.findByRole('dialog', {
+      name: /System Announcements/,
+    })
+    const items = [
+      ...dialog.querySelectorAll('[data-slot="announcement-item"]'),
+    ]
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent('Newest announcement')
+    expect(items[1]).toHaveTextContent('Middle announcement')
+    expect(items[2]).toHaveTextContent('Older announcement')
+  })
+
+  test('caps persisted readAnnouncementKeys to a rolling window so localStorage cannot grow unbounded', () => {
+    const batch = Array.from(
+      { length: MAX_READ_ANNOUNCEMENT_KEYS + 25 },
+      (_, index) => `id:${index + 1}:h`
+    )
+    useNotificationStore.getState().markAnnouncementsRead(batch)
+
+    const stored = useNotificationStore.getState().readAnnouncementKeys
+    expect(stored).toHaveLength(MAX_READ_ANNOUNCEMENT_KEYS)
+    expect(stored[0]).toBe('id:26:h')
+    expect(stored.at(-1)).toBe(`id:${MAX_READ_ANNOUNCEMENT_KEYS + 25}:h`)
   })
 })
 
@@ -286,11 +790,28 @@ describe('AnnouncementsDialogContent states and layout', () => {
     expect(screen.getByText('No unread announcements')).toBeInTheDocument()
   })
 
-  test('scrolls long announcement content inside a fixed-height body with pinned header and footer', () => {
+  test('renders semantic StatusBadge for non-default types without repeating the dialog title per row', () => {
+    renderContent({
+      open: true,
+      announcements: [
+        { id: 1, content: 'Ongoing migration', type: 'ongoing' },
+        { id: 2, content: 'Incident alert', type: 'error' },
+        { id: 3, content: 'Plain update', type: 'default' },
+      ],
+    })
+
+    expect(screen.getByText('Ongoing')).toBeVisible()
+    expect(screen.getByText('Error')).toBeVisible()
+    expect(screen.queryByText('Default')).not.toBeInTheDocument()
+    // "System Announcements" appears once in the dialog title, never repeated on each item.
+    expect(screen.getAllByText('System Announcements')).toHaveLength(1)
+  })
+
+  test('uses auto-shrinking height with bounded outer max-height and scrollable body while keeping header and footer pinned', () => {
     const longAnnouncements = Array.from({ length: 12 }, (_, index) => ({
       id: index + 1,
       content: `Announcement ${index + 1} ${'long content '.repeat(30)}`,
-      publishDate: '2026-12-29T08:00:00.000Z',
+      publishDate: '2026-01-29T08:00:00.000Z',
       type: 'default',
     }))
     renderContent({
@@ -298,10 +819,10 @@ describe('AnnouncementsDialogContent states and layout', () => {
       announcements: longAnnouncements,
       unreadAnnouncements: longAnnouncements,
     })
-    const dialog = screen.getByRole('dialog', { name: 'System Announcements' })
+    const dialog = screen.getByRole('dialog', { name: /System Announcements/ })
 
     expect(dialog).toHaveClass(
-      'max-h-[min(86dvh,var(--dialog-available-height))]',
+      'max-h-[min(82dvh,38rem,var(--dialog-available-height))]',
       'overflow-hidden',
       'sm:max-w-xl',
       'max-sm:w-[calc(100vw-1.5rem)]',
@@ -310,23 +831,25 @@ describe('AnnouncementsDialogContent states and layout', () => {
     )
     expect(
       dialog.style.getPropertyValue('--dialog-content-height')
-    ).toContain('min(56dvh, 460px)')
+    ).toBe('auto')
 
     const scrollArea = dialog.querySelector(
       '.h-\\[var\\(--dialog-content-height\\)\\]'
     )
     expect(scrollArea).not.toBeNull()
-    expect(scrollArea).toHaveClass('overflow-y-auto', 'overscroll-contain')
+    expect(scrollArea).toHaveClass(
+      'min-h-0',
+      'overflow-y-auto',
+      'overscroll-contain'
+    )
 
     const footer = dialog.querySelector('[data-slot="dialog-footer"]')
     expect(footer).not.toBeNull()
-    expect(footer).toHaveClass('flex-shrink-0')
-    expect(footer).toHaveClass('bg-muted/30', 'border-t')
+    expect(footer).toHaveClass('flex-shrink-0', 'bg-muted/30', 'border-t')
 
     const header = dialog.querySelector('[data-slot="dialog-header"]')
     expect(header).not.toBeNull()
-    expect(header).toHaveClass('flex-shrink-0')
-    expect(header).toHaveClass('border-b')
+    expect(header).toHaveClass('flex-shrink-0', 'border-b')
   })
 
   test('renders both actions with secondary outline and primary styles', () => {
